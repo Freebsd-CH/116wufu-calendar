@@ -141,7 +141,7 @@
     <label class="field" for="loginUser">請點選使用者</label>
     <select id="loginUser"></select>
     <label class="field" for="loginPassword">請輸入密碼</label>
-    <input type="password" id="loginPassword" autocomplete="current-password" placeholder="輸入密碼後按登入">
+    <input type="password" id="loginPassword" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="numeric" placeholder="輸入密碼後按登入">
     <div class="error" id="loginError"></div>
     <div class="modalActions">
       <button class="btn" data-close="loginOverlay">取消</button>
@@ -201,7 +201,7 @@ var SEMESTERS = {
 };
 var WEEKDAYS = ['週一','週二','週三','週四','週五','週六','週日'];
 var state = {users:FALLBACK_USERS.slice(),events:[],semester:1,monthIndex:0,
-  me:null,token:localStorage.getItem('wufuCalendarToken')||'',selectedDate:'',editingId:''};
+  me:null,token:storageGet('wufuCalendarToken'),selectedDate:'',editingId:''};
 
 function $(id){return document.getElementById(id);}
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
@@ -212,6 +212,15 @@ function userById(id){for(var i=0;i<state.users.length;i++)
   if(state.users[i].id===id)return state.users[i];
   return {office:'',title:'',color:'#90A4AE'};}
 function apiConfigured(){return /^https:\/\/script\.google\.com\//.test(API_URL);}
+/* LINE 內建瀏覽器可能把數字變全形或加空白，送出前自動校正 */
+function normalizePassword(pw){
+  return String(pw||'').replace(/[\uFF01-\uFF5E]/g,function(ch){
+    return String.fromCharCode(ch.charCodeAt(0)-0xFEE0);
+  }).replace(/\u3000/g,' ').replace(/\s+/g,'');
+}
+function storageGet(k){try{return localStorage.getItem(k)||'';}catch(e){return '';}}
+function storageSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+function storageRemove(k){try{localStorage.removeItem(k);}catch(e){}}
 function toast(msg){var t=$('toast');t.textContent=msg;t.classList.add('show');
   setTimeout(function(){t.classList.remove('show');},2600);}
 
@@ -595,13 +604,13 @@ function deleteEvent(id){
 }
 function handleAuthError(res){
   if(res&&/登入已過期/.test(res.error||'')){
-    state.me=null;state.token='';localStorage.removeItem('wufuCalendarToken');renderUserBar();
+    state.me=null;state.token='';storageRemove('wufuCalendarToken');renderUserBar();
   }
 }
 
 /* 登入 / 登出 */
 function doLogin(){
-  var userId=$('loginUser').value,password=$('loginPassword').value;
+  var userId=$('loginUser').value,password=normalizePassword($('loginPassword').value);
   if(!password){$('loginError').textContent='請輸入密碼。';return;}
   if(!apiConfigured()){$('loginError').textContent='尚未連結 Google 試算表，請先完成部署設定。';return;}
   var btn=$('doLoginBtn');btn.disabled=true;$('loginError').textContent='';
@@ -609,21 +618,21 @@ function doLogin(){
     btn.disabled=false;
     if(!res.ok){$('loginError').textContent=res.error||'登入失敗。';return;}
     state.me=freshColor(res.user);state.token=res.token;
-    localStorage.setItem('wufuCalendarToken',res.token);
+    storageSet('wufuCalendarToken',res.token);
     $('loginPassword').value='';$('loginOverlay').classList.remove('open');
     renderUserBar();toast('歡迎，'+res.user.office+'・'+res.user.title);loadData();
   }).catch(function(err){btn.disabled=false;$('loginError').textContent='登入失敗：'+err.message;});
 }
 function doLogout(){
   if(apiConfigured()&&state.token)apiPost({action:'logout',token:state.token}).catch(function(){});
-  state.me=null;state.token='';localStorage.removeItem('wufuCalendarToken');
+  state.me=null;state.token='';storageRemove('wufuCalendarToken');
   renderUserBar();toast('已登出');
 }
 function restoreSession(){
   if(!state.token||!apiConfigured())return;
   apiPost({action:'me',token:state.token}).then(function(res){
     if(res.ok){state.me=freshColor(res.user);renderUserBar();}
-    else{state.token='';localStorage.removeItem('wufuCalendarToken');}
+    else{state.token='';storageRemove('wufuCalendarToken');}
   }).catch(function(){});
 }
 
