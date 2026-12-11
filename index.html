@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>五福國小116學年度校務行事曆</title>
+<style>
+  :root{--bg:#EAF6FE;--card:#fff;--ink:#0B2E3F;--muted:#2F5D73;--line:#C7E6F7;--accent:#00796B;--sun:#EF476F;--sat:#0096C7;--today:#E4F7EE}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;background:linear-gradient(180deg,#6ECBF2 0%,#A5DFF8 150px,#D2EFFC 300px,#EAF6FE 480px);color:var(--ink);min-height:100vh}
+  header{max-width:1180px;margin:auto;padding:22px 16px 8px;display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+  header h1{font-size:clamp(24px,4.8vw,38px);letter-spacing:.04em;flex:1 1 auto;color:#063B5C;text-shadow:0 2px 0 rgba(255,255,255,.65)}
+  header h1 .sub{display:block;font-size:14px;color:#0B4A6B;font-weight:700;font-weight:400;margin-top:4px;letter-spacing:.1em}
+  .btn{border:2px solid var(--accent);background:#fff;color:var(--accent);padding:9px 18px;border-radius:999px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit}
+  .btn:hover{background:var(--today)} .btn.primary{background:linear-gradient(90deg,#FF6B6B,#FF9E2C);border-color:#FF7B54;color:#fff;box-shadow:0 4px 14px rgba(255,123,84,.35)}
+  .btn.small{padding:5px 12px;font-size:13px;border-width:1.5px}
+  .btn.danger{border-color:#E53935;color:#E53935} .btn:disabled{opacity:.5;cursor:wait}
+  #userBar{font-size:15px;font-weight:700;display:none;align-items:center;gap:10px}
+  .dot{width:14px;height:14px;border-radius:50%;display:inline-block}
+  main{max-width:1180px;margin:auto;padding:8px 16px 40px}
+  .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:14px 0}
+  .tabs{display:flex;background:#fff;border:2px solid var(--line);border-radius:999px;padding:4px}
+  .tabs button{border:none;background:transparent;padding:8px 22px;border-radius:999px;font-size:16px;font-weight:700;color:#2F5D73;cursor:pointer;font-family:inherit}
+  .tabs button.on{background:linear-gradient(90deg,#00C9A7,#00BBF9);color:#fff;box-shadow:0 3px 10px rgba(0,166,214,.35)}
+  .monthNav{display:flex;align-items:center;gap:8px;margin-left:auto}
+  .monthNav .label{font-size:20px;font-weight:800;color:#063B5C;min-width:150px;text-align:center}
+  .navBtn{width:38px;height:38px;border-radius:50%;border:2px solid var(--line);background:#fff;font-size:18px;cursor:pointer;color:var(--accent);font-weight:800}
+  .navBtn:disabled{opacity:.3;cursor:default}
+  #notice{display:none;background:#FFF8E1;border:2px dashed #FFC300;border-radius:14px;padding:14px 18px;margin-bottom:14px;line-height:1.7;font-size:15px}
+  #status{color:#17455E;font-weight:700;font-size:14px;margin-bottom:8px;min-height:20px}
+  .calendar{background:var(--card);border:3px solid #8ED8F8;border-radius:20px;overflow:hidden;box-shadow:0 10px 32px rgba(0,140,210,.25)}
+  .weekHead,.weekRow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+  .weekHead div{text-align:center;padding:11px 0;font-weight:800;font-size:16px;border-bottom:3px solid #fff}
+  .weekHead div:nth-child(1){background:#B8F1CC}.weekHead div:nth-child(2){background:#A9DEF9}
+  .weekHead div:nth-child(3){background:#FFF3B0}.weekHead div:nth-child(4){background:#FFD6BA}
+  .weekHead div:nth-child(5){background:#E4C1F9}.weekHead div:nth-child(6){background:#BDE0FE}
+  .weekHead div:nth-child(7){background:#FFC8DD}
+  .weekHead .sun{color:var(--sun)} .weekHead .sat{color:var(--sat)}
+  .day{min-height:112px;min-width:0;overflow:hidden;padding:6px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);cursor:pointer}
+  .day:nth-child(7n){border-right:none} .day:hover{background:#FFFBEA}
+  .day.out{background:#F3F8F6;cursor:default} .day.today{background:var(--today)}
+  .day .num{font-weight:800;font-size:15px;margin-bottom:4px}
+  .day.sun .num{color:var(--sun)} .day.sat .num{color:var(--sat)}
+  .day.today .num{display:inline-block;background:#FFC300;color:#5C4300;border-radius:50%;width:26px;height:26px;line-height:26px;text-align:center}
+  .chip{display:block;max-width:100%;font-size:12.5px;line-height:1.4;padding:3px 6px 3px 8px;border-radius:6px;margin-bottom:3px;border-left:5px solid #999;overflow-wrap:anywhere;word-break:break-word;white-space:pre-wrap}
+  .chip .who{color:#33566B;font-weight:700;font-size:11.5px;white-space:nowrap}
+  .more{font-size:12px;color:var(--muted);padding-left:4px}
+  .legend{margin-top:16px;background:#fff;border:2px solid var(--line);border-radius:14px;padding:14px 18px}
+  .legend h2{font-size:15px;margin-bottom:10px}
+  .legendItems{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px}
+  .legendItems span{display:inline-flex;align-items:center;gap:6px}
+  .legendItems .dot{width:13px;height:13px}
+  footer{text-align:center;color:#2F5D73;font-weight:700;font-size:13px;padding:0 16px 30px}
+  .overlay{display:none;position:fixed;inset:0;background:rgba(38,50,56,.45);z-index:50;align-items:flex-start;justify-content:center;padding:24px 14px;overflow-y:auto}
+  .overlay.open{display:flex}
+  .modal{background:#fff;border-radius:18px;width:100%;max-width:560px;padding:22px;box-shadow:0 18px 50px rgba(0,0,0,.25)}
+  .modal h2{font-size:20px} .closeRow{display:flex;align-items:center;margin-bottom:8px}
+  .closeRow h2{flex:1}
+  .xBtn{border:none;background:#F5F5F5;width:34px;height:34px;border-radius:50%;font-size:17px;cursor:pointer}
+  label.field{display:block;font-weight:700;margin:14px 0 6px;font-size:15px}
+  select,input[type=password],textarea{width:100%;padding:11px 12px;border:2px solid var(--line);border-radius:10px;font-size:16px;font-family:inherit;background:#fff}
+  textarea{resize:vertical;min-height:76px;line-height:1.6}
+  .error{color:#C62828;font-size:14px;min-height:20px;margin-top:10px}
+  .modalActions{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+  .eventItem{border:1.5px solid var(--line);border-left:6px solid #999;border-radius:10px;padding:10px 12px;margin-bottom:10px}
+  .eventItem .who{font-size:13px;font-weight:800;margin-top:4px}
+  .eventItem .what{font-size:16px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+  .eventItem .ops{margin-top:8px;display:flex;gap:8px}
+  .empty{color:#33566B;padding:14px 0;text-align:center}
+  .hint{font-size:13.5px;color:#33566B;line-height:1.7;margin-top:10px}
+  #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(80px);background:#263238;color:#fff;padding:12px 24px;border-radius:999px;font-size:15px;z-index:99;transition:transform .3s;max-width:90vw;text-align:center}
+  #toast.show{transform:translateX(-50%) translateY(0)}
+  @media(max-width:760px){.day{min-height:74px;padding:4px}.day .num{font-size:13px}.chip{font-size:11px;padding:2px 4px 2px 6px}.monthNav{margin-left:0}.monthNav .label{min-width:128px;font-size:18px}.tabs button{padding:8px 16px}}
+  @media(max-width:460px){.day{min-height:60px}}
+  #printArea{display:none}
+  #printArea.pdfMode{display:block;position:absolute;left:-10000px;top:0;width:1123px;background:#fff;padding:28px;z-index:-1}
+  .printPage h1{font-size:24px;text-align:center;margin-bottom:4px}
+  .printPage h2{font-size:17px;text-align:center;color:#555;margin-bottom:12px}
+  .printLegend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11.5px;margin-top:10px}
+  .printLegend span{display:inline-flex;align-items:center;gap:5px}
+  #printArea .calendar{box-shadow:none;border-radius:0}
+  #printArea .day{min-height:78px;cursor:default}
+  #printArea .chip{font-size:11px}
+  #pdfLink{display:inline-block;text-decoration:none;text-align:center}
+  @media print{
+    @page{size:A4 landscape;margin:10mm}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    body{background:#fff}
+    header,main,footer,.overlay,#toast{display:none!important}
+    #printArea{display:block}
+    .printPage{page-break-after:always}
+    .printPage:last-child{page-break-after:auto}
+    .printPage h1{font-size:22px;text-align:center;margin-bottom:4px}
+    .printPage h2{font-size:16px;text-align:center;color:#555;margin-bottom:10px}
+    .printLegend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11px;margin-top:8px}
+    .printLegend span{display:inline-flex;align-items:center;gap:5px}
+    #printArea .calendar{box-shadow:none;border-radius:0}
+    #printArea .day{min-height:70px;cursor:default}
+    #printArea .chip{font-size:10.5px}
+    #printArea .weekRow{page-break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>五福國小116學年度校務行事曆<span class="sub">導師與科任教師可直接瀏覽，不需登入</span></h1>
+  <div id="userBar"><span class="dot" id="userDot"></span><span id="userName"></span>
+    <button class="btn small" id="logoutBtn">登出</button></div>
+  <button class="btn primary" id="loginBtn">處室登入</button>
+</header>
+
+<main>
+  <div id="notice"></div>
+  <div class="toolbar">
+    <div class="tabs">
+      <button id="tab1" class="on">第一學期</button>
+      <button id="tab2">第二學期</button>
+    </div>
+    <div class="monthNav">
+      <button class="navBtn" id="prevMonth" aria-label="上一個月">‹</button>
+      <div class="label" id="monthLabel"></div>
+      <button class="navBtn" id="nextMonth" aria-label="下一個月">›</button>
+      <button class="btn small" id="refreshBtn">重新整理</button>
+      <button class="btn small" id="printMonthBtn">本月 PDF</button>
+      <button class="btn small" id="printSemesterBtn">本學期 PDF</button>
+    </div>
+  </div>
+  <div id="status"></div>
+  <div id="pdfResult" style="display:none;margin-bottom:12px">
+    <a class="btn primary" id="pdfLink" href="#" download style="display:inline-block;text-decoration:none">下載 PDF</a>
+  </div>
+  <div class="calendar" id="calendar"></div>
+  <div class="legend"><h2>顏色圖例</h2><div class="legendItems" id="legendItems"></div></div>
+</main>
+<footer>五福國小 116 學年度校務行事曆</footer>
+<div id="printArea"></div>
+
+<div class="overlay" id="loginOverlay">
+  <div class="modal">
+    <div class="closeRow"><h2>處室登入</h2><button class="xBtn" data-close="loginOverlay">✕</button></div>
+    <label class="field" for="loginUser">請點選使用者</label>
+    <select id="loginUser"></select>
+    <label class="field" for="loginPassword">請輸入密碼</label>
+    <input type="password" id="loginPassword" autocomplete="current-password" placeholder="輸入密碼後按登入">
+    <div class="error" id="loginError"></div>
+    <div class="modalActions">
+      <button class="btn" data-close="loginOverlay">取消</button>
+      <button class="btn primary" id="doLoginBtn">登入</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="dayOverlay">
+  <div class="modal">
+    <div class="closeRow"><h2 id="dayTitle"></h2><button class="xBtn" data-close="dayOverlay">✕</button></div>
+    <div id="dayEvents"></div>
+    <div id="editorBox" style="display:none">
+      <label class="field" for="eventContent" id="editorLabel">新增我的行事</label>
+      <textarea id="eventContent" maxlength="500" placeholder="例如：09:00 校務會議（會議室）"></textarea>
+      <div class="error" id="eventError"></div>
+      <div class="modalActions">
+        <button class="btn" id="cancelEditBtn" style="display:none">取消修改</button>
+        <button class="btn primary" id="saveEventBtn">儲存行事</button>
+      </div>
+    </div>
+    <p class="hint" id="dayHint"></p>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+/* ============================================================
+   設定：部署 Google Apps Script 後，把網頁應用程式網址貼在這裡
+   （結尾為 /exec 的那一串），例如：
+   var API_URL = 'https://script.google.com/macros/s/AKfyc.../exec';
+   ============================================================ */
+var API_URL = 'https://script.google.com/macros/s/AKfycbx0N-Kp8zGS-jKp8lyXd-kuJfucR4xGYYdGRsSrBqQFfg_K8ho4ry4jAP3kRnt484ux/exec';
+
+/* 使用者名單（僅供畫面顯示，密碼不在這裡，由 Apps Script 驗證） */
+var FALLBACK_USERS = [
+  {id:'u01',office:'校長室',title:'校長',color:'#E63946'},
+  {id:'u02',office:'教務處',title:'教務主任',color:'#0077B6'},
+  {id:'u03',office:'教務處',title:'教務組長',color:'#00BBF9'},
+  {id:'u04',office:'學輔處',title:'學輔主任',color:'#008F6B'},
+  {id:'u05',office:'學輔處',title:'訓導組長',color:'#38B000'},
+  {id:'u06',office:'學輔處',title:'午餐祕書',color:'#00C9A7'},
+  {id:'u07',office:'學輔處',title:'護理師',color:'#05B386'},
+  {id:'u08',office:'總務處',title:'總務主任',color:'#F77F00'},
+  {id:'u09',office:'總務處',title:'出納組長',color:'#FF9E00'},
+  {id:'u10',office:'人事室',title:'人事主任',color:'#8338EC'},
+  {id:'u11',office:'會計室',title:'會計主任',color:'#E53888'},
+  {id:'u12',office:'幼兒園',title:'幼兒園主任',color:'#E0A800'}
+];
+/* 清新版使用者色票（覆蓋試算表舊顏色，圖例/行事/PDF 一致） */
+var USER_COLORS={u01:'#E63946',u02:'#0077B6',u03:'#00BBF9',u04:'#008F6B',u05:'#38B000',u06:'#00C9A7',u07:'#05B386',u08:'#F77F00',u09:'#FF9E00',u10:'#8338EC',u11:'#E53888',u12:'#E0A800'};
+function freshColor(u){if(u&&USER_COLORS[u.id])u.color=USER_COLORS[u.id];return u;}
+/* 116學年度：第一學期 2027/8–2028/1；第二學期 2028/2–2028/7 */
+var SEMESTERS = {
+  1:[[2027,8],[2027,9],[2027,10],[2027,11],[2027,12],[2028,1]],
+  2:[[2028,2],[2028,3],[2028,4],[2028,5],[2028,6],[2028,7]]
+};
+var WEEKDAYS = ['週一','週二','週三','週四','週五','週六','週日'];
+var state = {users:FALLBACK_USERS.slice(),events:[],semester:1,monthIndex:0,
+  me:null,token:localStorage.getItem('wufuCalendarToken')||'',selectedDate:'',editingId:''};
+
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+  .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+function pad(n){return (n<10?'0':'')+n;}
+function dateKey(y,m,d){return y+'-'+pad(m)+'-'+pad(d);}
+function userById(id){for(var i=0;i<state.users.length;i++)
+  if(state.users[i].id===id)return state.users[i];
+  return {office:'',title:'',color:'#90A4AE'};}
+function apiConfigured(){return /^https:\/\/script\.google\.com\//.test(API_URL);}
+function toast(msg){var t=$('toast');t.textContent=msg;t.classList.add('show');
+  setTimeout(function(){t.classList.remove('show');},2600);}
+
+/* 與 Google 試算表（Apps Script）溝通 */
+function apiGet(){return fetch(API_URL+'?action=bootstrap').then(function(r){return r.json();});}
+function apiPost(payload){
+  /* 用 text/plain 送出，避免瀏覽器對 Apps Script 發出 CORS 預檢請求 */
+  return fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+    body:JSON.stringify(payload)}).then(function(r){return r.json();});
+}
+function loadData(){
+  if(!apiConfigured()){
+    $('notice').style.display='block';
+    $('notice').innerHTML='<strong>尚未連結 Google 試算表。</strong><br>'+
+      '請先依「安裝說明」部署 Apps Script，再把 /exec 網址貼到本檔最上方的 API_URL。'+
+      '目前畫面僅供預覽版面，行事不會保存。';
+    $('status').textContent='';renderAll();return;
+  }
+  $('notice').style.display='none';
+  $('status').textContent='正在從 Google 試算表載入行事…';
+  apiGet().then(function(res){
+    if(!res.ok)throw new Error(res.error||'載入失敗');
+    if(res.users&&res.users.length)state.users=res.users.map(freshColor);
+    state.events=res.events||[];
+    $('status').textContent='共 '+state.events.length+' 筆行事，點選日期可看明細。';
+    renderAll();
+  }).catch(function(err){
+    $('status').textContent='載入失敗：'+err.message+'（請確認 API_URL 與部署權限）';
+    renderAll();
+  });
+}
+
+/* 畫面 */
+function renderAll(){renderLegend();renderLoginOptions();renderUserBar();renderCalendar();}
+function renderLegend(){
+  $('legendItems').innerHTML=state.users.map(function(u){
+    return '<span><span class="dot" style="background:'+esc(u.color)+'"></span>'+
+      esc(u.office)+'・'+esc(u.title)+'</span>';}).join('');
+}
+function renderLoginOptions(){
+  var sel=$('loginUser'),current=sel.value,offices=[];
+  state.users.forEach(function(u){if(offices.indexOf(u.office)<0)offices.push(u.office);});
+  sel.innerHTML=offices.map(function(office){
+    var opts=state.users.filter(function(u){return u.office===office;}).map(function(u){
+      return '<option value="'+esc(u.id)+'">'+esc(u.office)+'・'+esc(u.title)+'</option>';
+    }).join('');
+    return '<optgroup label="'+esc(office)+'">'+opts+'</optgroup>';
+  }).join('');
+  if(current)sel.value=current;
+}
+function renderUserBar(){
+  if(state.me){
+    $('loginBtn').style.display='none';$('userBar').style.display='flex';
+    $('userDot').style.background=state.me.color;
+    $('userName').textContent=state.me.office+'・'+state.me.title;
+  }else{$('loginBtn').style.display='';$('userBar').style.display='none';}
+}
+function eventsOn(key){
+  return state.events.filter(function(ev){return ev.date===key;}).sort(function(a,b){
+    var ia=state.users.findIndex(function(u){return u.id===a.userId;});
+    var ib=state.users.findIndex(function(u){return u.id===b.userId;});
+    if(ia!==ib)return ia-ib;
+    return String(a.createdAt)<String(b.createdAt)?-1:1;
+  });
+}
+function renderCalendar(){
+  var months=SEMESTERS[state.semester],ym=months[state.monthIndex];
+  var year=ym[0],month=ym[1];
+  $('monthLabel').textContent=year+' 年 '+month+' 月';
+  $('tab1').classList.toggle('on',state.semester===1);
+  $('tab2').classList.toggle('on',state.semester===2);
+  $('prevMonth').disabled=state.monthIndex===0;
+  $('nextMonth').disabled=state.monthIndex===months.length-1;
+  $('calendar').innerHTML=monthGridHTML(year,month);
+  Array.prototype.forEach.call(document.querySelectorAll('#calendar .day[data-date]'),function(el){
+    el.addEventListener('click',function(){openDay(el.getAttribute('data-date'));});
+  });
+}
+function monthGridHTML(year,month){
+  var first=new Date(year,month-1,1);
+  var startOffset=(first.getDay()+6)%7; /* 週一為每週第一天 */
+  var daysInMonth=new Date(year,month,0).getDate();
+  var cellCount=Math.ceil((startOffset+daysInMonth)/7)*7;
+  var now=new Date(),todayKey=dateKey(now.getFullYear(),now.getMonth()+1,now.getDate());
+  var html='<div class="weekHead">'+WEEKDAYS.map(function(w,i){
+    return '<div class="'+(i===6?'sun':i===5?'sat':'')+'">'+w+'</div>';}).join('')+'</div>';
+  for(var row=0;row<cellCount/7;row++){
+    html+='<div class="weekRow">';
+    for(var col=0;col<7;col++){
+      var dayNum=row*7+col-startOffset+1;
+      var cls=col===6?'sun':col===5?'sat':'';
+      if(dayNum<1||dayNum>daysInMonth){html+='<div class="day out '+cls+'"></div>';continue;}
+      var key=dateKey(year,month,dayNum),evs=eventsOn(key);
+      var chips=evs.map(function(ev){
+        var u=userById(ev.userId);
+        return '<span class="chip" style="border-left-color:'+esc(u.color)+
+          ';background:'+esc(u.color)+'30" title="'+
+          esc(ev.content+'（'+u.office+'・'+u.title+'）')+'">'+
+          esc(ev.content)+' <span class="who">（'+esc(u.title)+'）</span></span>';}).join('');
+      html+='<div class="day '+cls+(key===todayKey?' today':'')+'" data-date="'+key+
+        '"><div class="num">'+dayNum+'</div>'+chips+'</div>';
+    }
+    html+='</div>';
+  }
+  return html;
+}
+
+/* 輸出 PDF：不依賴外部元件，直接繪製月曆並組裝 PDF（相容 Chrome 與 Edge） */
+function wrapTextLines(ctx,text,maxWidth){
+  var lines=[],line='';
+  String(text).split('').forEach(function(ch){
+    if(ch==='\n'){lines.push(line);line='';return;}
+    if(ctx.measureText(line+ch).width>maxWidth&&line){
+      lines.push(line);line=ch;
+    }else{line+=ch;}
+  });
+  if(line||!lines.length)lines.push(line);
+  return lines;
+}
+function drawMonthCanvas(year,month,semLabel){
+  var W=1754,H=1240,margin=56;
+  var canvas=document.createElement('canvas');
+  canvas.width=W;canvas.height=H;
+  var ctx=canvas.getContext('2d');
+  var fontFamily='"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif';
+  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#0B4F45';ctx.textAlign='center';
+  ctx.font='bold 46px '+fontFamily;
+  ctx.fillText('五福國小116學年度校務行事曆',W/2,72);
+  ctx.font='bold 32px '+fontFamily;ctx.fillStyle='#E53888';
+  ctx.fillText(semLabel+'　'+year+' 年 '+month+' 月',W/2,122);
+
+  var gridX=margin,gridY=146,gridW=W-margin*2,colW=gridW/7;
+  var headH=46,legendH=86;
+  var availH=H-gridY-headH-legendH-18;
+  var first=new Date(year,month-1,1);
+  var startOffset=(first.getDay()+6)%7;
+  var daysInMonth=new Date(year,month,0).getDate();
+  var rowCount=Math.ceil((startOffset+daysInMonth)/7);
+
+  /* 依行事多寡自動縮小字體，確保整月塞進一頁 */
+  var scale=1,layout=null;
+  for(var attempt=0;attempt<8;attempt++){
+    var chipFont=Math.round(22*scale),lineH=Math.round(28*scale);
+    ctx.font=chipFont+'px '+fontFamily;
+    var rows=[],totalH=0;
+    for(var r=0;r<rowCount;r++){
+      var rowH=Math.round(96*scale),cells=[];
+      for(var c=0;c<7;c++){
+        var dayNum=r*7+c-startOffset+1,cell={dayNum:dayNum,chips:[]};
+        if(dayNum>=1&&dayNum<=daysInMonth){
+          var evs=eventsOn(dateKey(year,month,dayNum));
+          var cellH=Math.round(36*scale);
+          evs.forEach(function(ev){
+            var u=userById(ev.userId);
+            var lines=wrapTextLines(ctx,ev.content+'（'+u.title+'）',colW-30);
+            var chipH=lines.length*lineH+Math.round(10*scale);
+            cell.chips.push({lines:lines,color:u.color,height:chipH});
+            cellH+=chipH+Math.round(6*scale);
+          });
+          if(cellH>rowH)rowH=cellH;
+        }
+        cells.push(cell);
+      }
+      rows.push({height:rowH,cells:cells});
+      totalH+=rowH;
+    }
+    layout={rows:rows,totalH:totalH,chipFont:chipFont,lineH:lineH};
+    if(totalH<=availH)break;
+    scale*=Math.sqrt(availH/totalH)*0.98;
+  }
+
+  /* 星期列 */
+  ctx.textAlign='center';
+  WEEKDAYS.forEach(function(w,i){
+    var x=gridX+i*colW;
+    ctx.fillStyle=['#B8F1CC','#A9DEF9','#FFF3B0','#FFD6BA','#E4C1F9','#BDE0FE','#FFC8DD'][i];ctx.fillRect(x,gridY,colW,headH);
+    ctx.strokeStyle='#CDE9DD';ctx.lineWidth=2;ctx.strokeRect(x,gridY,colW,headH);
+    ctx.fillStyle=i===6?'#EF476F':(i===5?'#0096C7':'#173F35');
+    ctx.font='bold 26px '+fontFamily;
+    ctx.fillText(w,x+colW/2,gridY+33);
+  });
+
+  /* 日期格與行事 */
+  var y=gridY+headH;
+  layout.rows.forEach(function(row){
+    row.cells.forEach(function(cell,c){
+      var x=gridX+c*colW;
+      var inMonth=cell.dayNum>=1&&cell.dayNum<=daysInMonth;
+      ctx.fillStyle=inMonth?'#ffffff':'#F3F8F6';
+      ctx.fillRect(x,y,colW,row.height);
+      ctx.strokeStyle='#CDE9DD';ctx.lineWidth=2;
+      ctx.strokeRect(x,y,colW,row.height);
+      if(!inMonth)return;
+      ctx.textAlign='left';
+      ctx.fillStyle=c===6?'#EF476F':(c===5?'#0096C7':'#173F35');
+      ctx.font='bold '+Math.round(24*scale)+'px '+fontFamily;
+      ctx.fillText(String(cell.dayNum),x+10,y+Math.round(30*scale));
+      var cy=y+Math.round(38*scale);
+      cell.chips.forEach(function(chip){
+        ctx.globalAlpha=0.20;ctx.fillStyle=chip.color;
+        ctx.fillRect(x+6,cy,colW-12,chip.height);
+        ctx.globalAlpha=1;ctx.fillStyle=chip.color;
+        ctx.fillRect(x+6,cy,6,chip.height);
+        ctx.fillStyle='#173F35';
+        ctx.font=layout.chipFont+'px '+fontFamily;
+        chip.lines.forEach(function(line,li){
+          ctx.fillText(line,x+20,cy+Math.round(8*scale)+(li+1)*layout.lineH-Math.round(7*scale));
+        });
+        cy+=chip.height+Math.round(6*scale);
+      });
+    });
+    y+=row.height;
+  });
+
+  /* 顏色圖例 */
+  ctx.font='21px '+fontFamily;ctx.textAlign='left';
+  var lx=margin,ly=H-52;
+  state.users.forEach(function(u){
+    var label=u.office+'・'+u.title;
+    var w=ctx.measureText(label).width+44;
+    if(lx+w>W-margin){lx=margin;ly+=34;}
+    ctx.fillStyle=u.color;
+    ctx.beginPath();ctx.arc(lx+9,ly-7,9,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#173F35';ctx.fillText(label,lx+26,ly);
+    lx+=w;
+  });
+  return canvas;
+}
+function base64ToBytes(b64){
+  var bin=atob(b64),bytes=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  return bytes;
+}
+function buildPdfBlob(images){
+  /* images: [{bytes,width,height}]，每張一頁 A4 橫向 */
+  var enc=new TextEncoder(),parts=[],offsets=[],length=0;
+  function push(data){
+    var bytes=typeof data==='string'?enc.encode(data):data;
+    parts.push(bytes);length+=bytes.length;
+  }
+  function obj(num,body){
+    offsets[num]=length;
+    push(num+' 0 obj\n');push(body);push('\nendobj\n');
+  }
+  var pageNums=images.map(function(_,i){return 3+i*3;});
+  push('%PDF-1.4\n');
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2,'<< /Type /Pages /Kids ['+pageNums.map(function(n){return n+' 0 R';}).join(' ')+
+    '] /Count '+images.length+' >>');
+  images.forEach(function(img,i){
+    var pageNum=3+i*3,contentNum=pageNum+1,imageNum=pageNum+2;
+    obj(pageNum,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 841.89 595.28] '+
+      '/Resources << /XObject << /Im0 '+imageNum+' 0 R >> >> /Contents '+contentNum+' 0 R >>');
+    var content='q 841.89 0 0 595.28 0 0 cm /Im0 Do Q';
+    obj(contentNum,'<< /Length '+content.length+' >>\nstream\n'+content+'\nendstream');
+    offsets[imageNum]=length;
+    push(imageNum+' 0 obj\n<< /Type /XObject /Subtype /Image /Width '+img.width+
+      ' /Height '+img.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 '+
+      '/Filter /DCTDecode /Length '+img.bytes.length+' >>\nstream\n');
+    push(img.bytes);
+    push('\nendstream\nendobj\n');
+  });
+  var xrefPos=length,total=3+images.length*3;
+  var xref='xref\n0 '+total+'\n0000000000 65535 f \n';
+  for(var n=1;n<total;n++){
+    var off=String(offsets[n]);
+    while(off.length<10)off='0'+off;
+    xref+=off+' 00000 n \n';
+  }
+  push(xref);
+  push('trailer\n<< /Size '+total+' /Root 1 0 R >>\nstartxref\n'+xrefPos+'\n%%EOF');
+  return new Blob(parts,{type:'application/pdf'});
+}
+function printCalendar(scope){
+  var semLabel=state.semester===1?'第一學期':'第二學期';
+  var months=scope==='semester'
+    ? SEMESTERS[state.semester]
+    : [SEMESTERS[state.semester][state.monthIndex]];
+  var fileName='五福國小116學年度校務行事曆-'+semLabel+
+    (scope==='semester'?'':'-'+months[0][0]+'年'+months[0][1]+'月')+'.pdf';
+  var btns=[$('printMonthBtn'),$('printSemesterBtn')];
+  btns.forEach(function(b){b.disabled=true;});
+  $('pdfResult').style.display='none';
+  $('status').textContent='正在產生 PDF，請稍候…';
+  /* 讓畫面先更新狀態文字，再開始產生 */
+  setTimeout(function(){
+    try{
+      var images=months.map(function(ym){
+        var canvas=drawMonthCanvas(ym[0],ym[1],semLabel);
+        var dataUrl=canvas.toDataURL('image/jpeg',0.92);
+        return {bytes:base64ToBytes(dataUrl.split(',')[1]),
+          width:canvas.width,height:canvas.height};
+      });
+      var blob=buildPdfBlob(images);
+      var url=URL.createObjectURL(blob);
+      var link=$('pdfLink');
+      link.href=url;link.setAttribute('download',fileName);
+      link.textContent='下載 PDF：'+fileName;
+      $('pdfResult').style.display='block';
+      $('status').textContent='PDF 已產生，請點下方連結下載（若未自動下載）。';
+      var a=document.createElement('a');
+      a.href=url;a.download=fileName;
+      document.body.appendChild(a);a.click();a.remove();
+    }catch(err){
+      $('status').textContent='PDF 產生失敗：'+err.message;
+      toast('PDF 產生失敗：'+err.message);
+    }
+    btns.forEach(function(b){b.disabled=false;});
+  },60);
+}
+
+/* 日期明細與編輯 */
+function openDay(key){
+  state.selectedDate=key;state.editingId='';
+  $('eventContent').value='';$('eventError').textContent='';
+  var p=key.split('-'),d=new Date(+p[0],+p[1]-1,+p[2]);
+  $('dayTitle').textContent=p[0]+' 年 '+(+p[1])+' 月 '+(+p[2])+' 日（'+
+    WEEKDAYS[(d.getDay()+6)%7]+'）';
+  renderDayEvents();
+  $('dayOverlay').classList.add('open');
+}
+function renderDayEvents(){
+  var evs=eventsOn(state.selectedDate);
+  if(!evs.length){
+    $('dayEvents').innerHTML='<div class="empty">這一天目前沒有行事。</div>';
+  }else{
+    $('dayEvents').innerHTML=evs.map(function(ev){
+      var u=userById(ev.userId),mine=state.me&&ev.userId===state.me.id;
+      var ops=mine?'<div class="ops"><button class="btn small" data-edit="'+esc(ev.id)+
+        '">修改</button><button class="btn small danger" data-del="'+esc(ev.id)+'">刪除</button></div>':'';
+      return '<div class="eventItem" style="border-left-color:'+esc(u.color)+'">'+
+        '<div class="what">'+esc(ev.content)+'</div>'+
+        '<div class="who" style="color:'+esc(u.color)+'">'+esc(u.office)+'・'+esc(u.title)+'</div>'+ops+'</div>';
+    }).join('');
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-edit]'),function(btn){
+    btn.addEventListener('click',function(){startEdit(btn.getAttribute('data-edit'));});});
+  Array.prototype.forEach.call(document.querySelectorAll('[data-del]'),function(btn){
+    btn.addEventListener('click',function(){deleteEvent(btn.getAttribute('data-del'));});});
+  if(state.me){
+    $('editorBox').style.display='block';
+    $('dayHint').textContent='您只能新增、修改、刪除自己的行事，其他處室的行事僅供瀏覽。';
+    $('editorLabel').textContent=state.editingId?'修改我的行事':'新增我的行事';
+    $('cancelEditBtn').style.display=state.editingId?'':'none';
+  }else{
+    $('editorBox').style.display='none';
+    $('dayHint').textContent='瀏覽不需登入；處室同仁請先點右上方「處室登入」再填寫行事。';
+  }
+}
+function startEdit(id){
+  var ev=state.events.filter(function(e){return e.id===id;})[0];
+  if(!ev)return;
+  state.editingId=id;$('eventContent').value=ev.content;$('eventError').textContent='';
+  renderDayEvents();$('eventContent').focus();
+}
+function saveEvent(){
+  var content=$('eventContent').value.trim();
+  if(!content){$('eventError').textContent='請輸入行事內容。';return;}
+  if(!apiConfigured()){$('eventError').textContent='尚未連結 Google 試算表，無法保存。';return;}
+  var btn=$('saveEventBtn');btn.disabled=true;
+  apiPost({action:'saveEvent',token:state.token,id:state.editingId,
+    date:state.selectedDate,content:content}).then(function(res){
+    btn.disabled=false;
+    if(!res.ok){$('eventError').textContent=res.error||'儲存失敗。';handleAuthError(res);return;}
+    if(state.editingId){
+      state.events=state.events.map(function(e){return e.id===res.event.id?res.event:e;});
+    }else{state.events.push(res.event);}
+    state.editingId='';$('eventContent').value='';
+    renderCalendar();renderDayEvents();toast('行事已儲存到 Google 試算表');
+  }).catch(function(err){btn.disabled=false;$('eventError').textContent='儲存失敗：'+err.message;});
+}
+function deleteEvent(id){
+  if(!confirm('確定要刪除這筆行事嗎？'))return;
+  apiPost({action:'deleteEvent',token:state.token,id:id}).then(function(res){
+    if(!res.ok){toast(res.error||'刪除失敗。');handleAuthError(res);return;}
+    state.events=state.events.filter(function(e){return e.id!==id;});
+    if(state.editingId===id){state.editingId='';$('eventContent').value='';}
+    renderCalendar();renderDayEvents();toast('已刪除');
+  }).catch(function(err){toast('刪除失敗：'+err.message);});
+}
+function handleAuthError(res){
+  if(res&&/登入已過期/.test(res.error||'')){
+    state.me=null;state.token='';localStorage.removeItem('wufuCalendarToken');renderUserBar();
+  }
+}
+
+/* 登入 / 登出 */
+function doLogin(){
+  var userId=$('loginUser').value,password=$('loginPassword').value;
+  if(!password){$('loginError').textContent='請輸入密碼。';return;}
+  if(!apiConfigured()){$('loginError').textContent='尚未連結 Google 試算表，請先完成部署設定。';return;}
+  var btn=$('doLoginBtn');btn.disabled=true;$('loginError').textContent='';
+  apiPost({action:'login',userId:userId,password:password}).then(function(res){
+    btn.disabled=false;
+    if(!res.ok){$('loginError').textContent=res.error||'登入失敗。';return;}
+    state.me=freshColor(res.user);state.token=res.token;
+    localStorage.setItem('wufuCalendarToken',res.token);
+    $('loginPassword').value='';$('loginOverlay').classList.remove('open');
+    renderUserBar();toast('歡迎，'+res.user.office+'・'+res.user.title);loadData();
+  }).catch(function(err){btn.disabled=false;$('loginError').textContent='登入失敗：'+err.message;});
+}
+function doLogout(){
+  if(apiConfigured()&&state.token)apiPost({action:'logout',token:state.token}).catch(function(){});
+  state.me=null;state.token='';localStorage.removeItem('wufuCalendarToken');
+  renderUserBar();toast('已登出');
+}
+function restoreSession(){
+  if(!state.token||!apiConfigured())return;
+  apiPost({action:'me',token:state.token}).then(function(res){
+    if(res.ok){state.me=freshColor(res.user);renderUserBar();}
+    else{state.token='';localStorage.removeItem('wufuCalendarToken');}
+  }).catch(function(){});
+}
+
+/* 事件綁定與啟動 */
+function setSemester(sem){state.semester=sem;state.monthIndex=0;renderCalendar();}
+$('tab1').addEventListener('click',function(){setSemester(1);});
+$('tab2').addEventListener('click',function(){setSemester(2);});
+$('prevMonth').addEventListener('click',function(){
+  if(state.monthIndex>0){state.monthIndex--;renderCalendar();}});
+$('nextMonth').addEventListener('click',function(){
+  if(state.monthIndex<SEMESTERS[state.semester].length-1){state.monthIndex++;renderCalendar();}});
+$('refreshBtn').addEventListener('click',loadData);
+$('printMonthBtn').addEventListener('click',function(){printCalendar('month');});
+$('printSemesterBtn').addEventListener('click',function(){printCalendar('semester');});
+$('loginBtn').addEventListener('click',function(){
+  $('loginError').textContent='';$('loginOverlay').classList.add('open');
+  setTimeout(function(){$('loginPassword').focus();},50);});
+$('logoutBtn').addEventListener('click',doLogout);
+$('doLoginBtn').addEventListener('click',doLogin);
+$('loginPassword').addEventListener('keydown',function(e){if(e.key==='Enter')doLogin();});
+$('saveEventBtn').addEventListener('click',saveEvent);
+$('cancelEditBtn').addEventListener('click',function(){
+  state.editingId='';$('eventContent').value='';renderDayEvents();});
+Array.prototype.forEach.call(document.querySelectorAll('[data-close]'),function(btn){
+  btn.addEventListener('click',function(){$(btn.getAttribute('data-close')).classList.remove('open');});});
+Array.prototype.forEach.call(document.querySelectorAll('.overlay'),function(ov){
+  ov.addEventListener('click',function(e){if(e.target===ov)ov.classList.remove('open');});});
+
+/* 若今天落在116學年度內，預設開啟當月；否則開啟第一學期8月 */
+(function initMonth(){
+  var now=new Date();
+  [1,2].forEach(function(sem){SEMESTERS[sem].forEach(function(ym,i){
+    if(ym[0]===now.getFullYear()&&ym[1]===now.getMonth()+1){
+      state.semester=sem;state.monthIndex=i;}});});
+})();
+renderAll();loadData();restoreSession();
+</script>
+</body>
+</html>
