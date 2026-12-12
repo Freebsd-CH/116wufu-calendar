@@ -29,15 +29,21 @@
   #notice{display:none;background:#FFF8E1;border:2px dashed #FFC300;border-radius:14px;padding:14px 18px;margin-bottom:14px;line-height:1.7;font-size:15px}
   #status{color:#17455E;font-weight:700;font-size:14px;margin-bottom:8px;min-height:20px}
   .calendar{background:var(--card);border:3px solid #8ED8F8;border-radius:20px;overflow:hidden;box-shadow:0 10px 32px rgba(0,140,210,.25)}
-  .weekHead,.weekRow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+  .weekHead,.weekRow{display:grid;grid-template-columns:minmax(0,1.15fr) repeat(7,minmax(0,1fr))}
   .weekHead div{text-align:center;padding:11px 0;font-weight:800;font-size:16px;border-bottom:3px solid #fff}
-  .weekHead div:nth-child(1){background:#B8F1CC}.weekHead div:nth-child(2){background:#A9DEF9}
-  .weekHead div:nth-child(3){background:#FFF3B0}.weekHead div:nth-child(4){background:#FFD6BA}
-  .weekHead div:nth-child(5){background:#E4C1F9}.weekHead div:nth-child(6){background:#BDE0FE}
-  .weekHead div:nth-child(7){background:#FFC8DD}
+  .weekHead div:nth-child(1){background:#FFE0B2}.weekHead div:nth-child(2){background:#B8F1CC}
+  .weekHead div:nth-child(3){background:#A9DEF9}.weekHead div:nth-child(4){background:#FFF3B0}
+  .weekHead div:nth-child(5){background:#FFD6BA}.weekHead div:nth-child(6){background:#E4C1F9}
+  .weekHead div:nth-child(7){background:#BDE0FE}.weekHead div:nth-child(8){background:#FFC8DD}
+  .weekNote{min-height:112px;min-width:0;overflow:hidden;padding:7px;background:#FFF8E1;
+    border-right:2px solid #FFD54F;border-bottom:1px solid var(--line);cursor:pointer;
+    font-size:13px;line-height:1.5;font-weight:700;color:#5D4037;overflow-wrap:anywhere;white-space:pre-wrap}
+  .weekNote:hover{background:#FFF3C4}
+  .weekNote .who{display:block;margin-top:4px;color:#8D6E63;font-weight:700;font-size:11.5px}
+  .weekNote .empty{color:#B0A090;font-weight:600}
   .weekHead .sun{color:var(--sun)} .weekHead .sat{color:var(--sat)}
   .day{min-height:112px;min-width:0;overflow:hidden;padding:6px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);cursor:pointer}
-  .day:nth-child(7n){border-right:none} .day:hover{background:#FFFBEA}
+  .day:last-child{border-right:none} .day:hover{background:#FFFBEA}
   .day.out{background:#F3F8F6;cursor:default} .day.today{background:var(--today)}
   .day .num{font-weight:800;font-size:15px;margin-bottom:4px}
   .day.sun .num{color:var(--sun)} .day.sat .num{color:var(--sat)}
@@ -172,6 +178,20 @@
   </div>
 </div>
 
+<div class="overlay" id="weeklyNoteOverlay">
+  <div class="modal">
+    <div class="closeRow"><h2 id="weeklyNoteTitle">本週重大行事</h2><button class="xBtn" data-close="weeklyNoteOverlay">✕</button></div>
+    <p class="hint">登入使用者都可編輯；清空內容後儲存即可刪除這一週的重大行事。</p>
+    <label class="field" for="weeklyNoteContent">重大行事內容</label>
+    <textarea id="weeklyNoteContent" rows="5" maxlength="500" placeholder="例如：週三校外教學、週五運動會預演"></textarea>
+    <div class="error" id="weeklyNoteError"></div>
+    <div class="modalActions">
+      <button class="btn" data-close="weeklyNoteOverlay">取消</button>
+      <button class="btn primary" id="saveWeeklyNoteBtn">儲存</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay" id="resetPasswordOverlay">
   <div class="modal">
     <div class="closeRow"><h2>重設使用者密碼</h2><button class="xBtn" data-close="resetPasswordOverlay">✕</button></div>
@@ -297,7 +317,7 @@ function loadData(){
   apiGet().then(function(res){
     if(!res.ok)throw new Error(res.error||'載入失敗');
     if(res.users&&res.users.length)state.users=res.users.map(freshColor);
-    state.events=res.events||[];
+    state.events=res.events||[];state.weeklyNotes=res.weeklyNotes||[];
     $('status').textContent='共 '+state.events.length+' 筆行事，點選日期可看明細。';
     renderAll();
   }).catch(function(err){
@@ -353,6 +373,9 @@ function renderCalendar(){
   Array.prototype.forEach.call(document.querySelectorAll('#calendar .day[data-date]'),function(el){
     el.addEventListener('click',function(){openDay(el.getAttribute('data-date'));});
   });
+  Array.prototype.forEach.call(document.querySelectorAll('#calendar .weekNote[data-week]'),function(el){
+    el.addEventListener('click',function(){openWeeklyNote(el.getAttribute('data-week'));});
+  });
 }
 function monthGridHTML(year,month){
   var first=new Date(year,month-1,1);
@@ -360,10 +383,16 @@ function monthGridHTML(year,month){
   var daysInMonth=new Date(year,month,0).getDate();
   var cellCount=Math.ceil((startOffset+daysInMonth)/7)*7;
   var now=new Date(),todayKey=dateKey(now.getFullYear(),now.getMonth()+1,now.getDate());
-  var html='<div class="weekHead">'+WEEKDAYS.map(function(w,i){
+  var html='<div class="weekHead"><div>本週重大行事</div>'+WEEKDAYS.map(function(w,i){
     return '<div class="'+(i===6?'sun':i===5?'sat':'')+'">'+w+'</div>';}).join('')+'</div>';
   for(var row=0;row<cellCount/7;row++){
     html+='<div class="weekRow">';
+    var monday=new Date(year,month-1,row*7-startOffset+1);
+    var weekKey=dateKey(monday.getFullYear(),monday.getMonth()+1,monday.getDate());
+    var note=state.weeklyNotes.filter(function(n){return n.weekStart===weekKey;})[0];
+    html+='<div class="weekNote" data-week="'+weekKey+'" title="點選編輯本週重大行事">'+
+      (note?esc(note.content)+'<span class="who">（'+esc(note.title)+'）</span>'
+           :'<span class="empty">點選填寫</span>')+'</div>';
     for(var col=0;col<7;col++){
       var dayNum=row*7+col-startOffset+1;
       var cls=col===6?'sun':col===5?'sat':'';
@@ -408,7 +437,7 @@ function drawMonthCanvas(year,month,semLabel){
   ctx.font='bold 32px '+fontFamily;ctx.fillStyle='#E53888';
   ctx.fillText(semLabel+'　'+year+' 年 '+month+' 月',W/2,122);
 
-  var gridX=margin,gridY=146,gridW=W-margin*2,colW=gridW/7;
+  var gridX=margin,gridY=146,gridW=W-margin*2,noteColW=Math.round(gridW*0.135),colW=(gridW-noteColW)/7;
   var headH=46,legendH=86;
   var availH=H-gridY-headH-legendH-18;
   var first=new Date(year,month-1,1);
@@ -424,6 +453,12 @@ function drawMonthCanvas(year,month,semLabel){
     var rows=[],totalH=0;
     for(var r=0;r<rowCount;r++){
       var rowH=Math.round(96*scale),cells=[];
+      var monday=new Date(year,month-1,r*7-startOffset+1);
+      var weekKey=dateKey(monday.getFullYear(),monday.getMonth()+1,monday.getDate());
+      var note=state.weeklyNotes.filter(function(n){return n.weekStart===weekKey;})[0];
+      var noteLines=note?wrapTextLines(ctx,note.content+'（'+note.title+'）',noteColW-22):[];
+      var noteH=noteLines.length*lineH+Math.round(18*scale);
+      if(noteH>rowH)rowH=noteH;
       for(var c=0;c<7;c++){
         var dayNum=r*7+c-startOffset+1,cell={dayNum:dayNum,chips:[]};
         if(dayNum>=1&&dayNum<=daysInMonth){
@@ -440,7 +475,7 @@ function drawMonthCanvas(year,month,semLabel){
         }
         cells.push(cell);
       }
-      rows.push({height:rowH,cells:cells});
+      rows.push({height:rowH,cells:cells,noteLines:noteLines});
       totalH+=rowH;
     }
     layout={rows:rows,totalH:totalH,chipFont:chipFont,lineH:lineH};
@@ -450,8 +485,12 @@ function drawMonthCanvas(year,month,semLabel){
 
   /* 星期列 */
   ctx.textAlign='center';
+  ctx.fillStyle='#FFE0B2';ctx.fillRect(gridX,gridY,noteColW,headH);
+  ctx.strokeStyle='#CDE9DD';ctx.lineWidth=2;ctx.strokeRect(gridX,gridY,noteColW,headH);
+  ctx.fillStyle='#5D4037';ctx.font='bold 24px '+fontFamily;
+  ctx.fillText('本週重大行事',gridX+noteColW/2,gridY+32);
   WEEKDAYS.forEach(function(w,i){
-    var x=gridX+i*colW;
+    var x=gridX+noteColW+i*colW;
     ctx.fillStyle=['#B8F1CC','#A9DEF9','#FFF3B0','#FFD6BA','#E4C1F9','#BDE0FE','#FFC8DD'][i];ctx.fillRect(x,gridY,colW,headH);
     ctx.strokeStyle='#CDE9DD';ctx.lineWidth=2;ctx.strokeRect(x,gridY,colW,headH);
     ctx.fillStyle=i===6?'#EF476F':(i===5?'#0096C7':'#173F35');
@@ -462,8 +501,15 @@ function drawMonthCanvas(year,month,semLabel){
   /* 日期格與行事 */
   var y=gridY+headH;
   layout.rows.forEach(function(row){
+    ctx.fillStyle='#FFF8E1';ctx.fillRect(gridX,y,noteColW,row.height);
+    ctx.strokeStyle='#CDE9DD';ctx.lineWidth=2;ctx.strokeRect(gridX,y,noteColW,row.height);
+    ctx.textAlign='left';ctx.fillStyle='#5D4037';
+    ctx.font='bold '+layout.chipFont+'px '+fontFamily;
+    row.noteLines.forEach(function(line,li){
+      ctx.fillText(line,gridX+10,y+Math.round(12*scale)+(li+1)*layout.lineH-Math.round(7*scale));
+    });
     row.cells.forEach(function(cell,c){
-      var x=gridX+c*colW;
+      var x=gridX+noteColW+c*colW;
       var inMonth=cell.dayNum>=1&&cell.dayNum<=daysInMonth;
       ctx.fillStyle=inMonth?'#ffffff':'#F3F8F6';
       ctx.fillRect(x,y,colW,row.height);
@@ -741,6 +787,28 @@ function doChangePassword(){
     toast('密碼已更改，下次登入請使用新密碼');
   }).catch(function(err){btn.disabled=false;$('passwordError').textContent='更改密碼失敗：'+err.message;});
 }
+var editingWeek='';
+function openWeeklyNote(weekKey){
+  if(!state.me){toast('請先登入後再編輯本週重大行事');openLogin();return;}
+  editingWeek=weekKey;
+  var parts=weekKey.split('-');
+  $('weeklyNoteTitle').textContent='本週重大行事（'+Number(parts[1])+'/'+Number(parts[2])+' 週一）';
+  var note=state.weeklyNotes.filter(function(n){return n.weekStart===weekKey;})[0];
+  $('weeklyNoteContent').value=note?note.content:'';
+  $('weeklyNoteError').textContent='';
+  $('weeklyNoteOverlay').classList.add('open');
+}
+function saveWeeklyNote(){
+  var btn=$('saveWeeklyNoteBtn');btn.disabled=true;$('weeklyNoteError').textContent='';
+  apiPost({action:'saveWeeklyNote',token:state.token,weekStart:editingWeek,
+    content:$('weeklyNoteContent').value}).then(function(res){
+    btn.disabled=false;
+    if(!res.ok){$('weeklyNoteError').textContent=res.error||'儲存失敗。';handleAuthError(res);return;}
+    state.weeklyNotes=res.weeklyNotes||[];
+    $('weeklyNoteOverlay').classList.remove('open');
+    renderCalendar();toast('本週重大行事已儲存');
+  }).catch(function(err){btn.disabled=false;$('weeklyNoteError').textContent='儲存失敗：'+err.message;});
+}
 function openResetPasswordModal(){
   var sel=$('resetUser');
   sel.innerHTML=state.users.filter(function(u){return u.id!=='admin';}).map(function(u){
@@ -794,6 +862,7 @@ $('deleteAllOthersBtn').addEventListener('click',deleteAllOthersEvents);
 $('changePasswordBtn').addEventListener('click',function(){openPasswordModal(false);});
 $('resetPasswordBtn').addEventListener('click',openResetPasswordModal);
 $('doResetPasswordBtn').addEventListener('click',doResetPassword);
+$('saveWeeklyNoteBtn').addEventListener('click',saveWeeklyNote);
 $('keepPasswordBtn').addEventListener('click',function(){$('passwordOverlay').classList.remove('open');});
 $('doChangePasswordBtn').addEventListener('click',doChangePassword);
 $('confirmCancelBtn').addEventListener('click',function(){
