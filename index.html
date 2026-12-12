@@ -170,6 +170,22 @@
   </div>
 </div>
 
+<div class="overlay" id="confirmOverlay">
+  <div class="modal">
+    <div class="closeRow"><h2 id="confirmTitle">確認刪除</h2><button class="xBtn" data-close="confirmOverlay">✕</button></div>
+    <p class="hint" id="confirmMessage"></p>
+    <div id="confirmInputBox" style="display:none">
+      <label class="field" for="confirmInput">請輸入「全部刪除」確認執行</label>
+      <input type="text" id="confirmInput" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="全部刪除">
+    </div>
+    <div class="error" id="confirmError"></div>
+    <div class="modalActions">
+      <button class="btn" id="confirmCancelBtn">取消</button>
+      <button class="btn danger" id="confirmOkBtn">確定刪除</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay" id="dayOverlay">
   <div class="modal">
     <div class="closeRow"><h2 id="dayTitle"></h2><button class="xBtn" data-close="dayOverlay">✕</button></div>
@@ -620,8 +636,22 @@ function saveEvent(){
     renderCalendar();renderDayEvents();toast('行事已儲存到 Google 試算表');
   }).catch(function(err){btn.disabled=false;$('eventError').textContent='儲存失敗：'+err.message;});
 }
+/* 自訂確認視窗：Google Sites 嵌入環境會擋瀏覽器內建 confirm/prompt */
+var confirmCallback=null,confirmRequireText='';
+function showConfirm(title,message,requireText,callback){
+  $('confirmTitle').textContent=title;
+  $('confirmMessage').textContent=message;
+  confirmRequireText=requireText||'';
+  $('confirmInputBox').style.display=confirmRequireText?'block':'none';
+  $('confirmInput').value='';$('confirmError').textContent='';
+  confirmCallback=callback;
+  $('confirmOverlay').classList.add('open');
+  if(confirmRequireText)setTimeout(function(){$('confirmInput').focus();},50);
+}
 function deleteEvent(id){
-  if(!confirm('確定要刪除這筆行事嗎？'))return;
+  showConfirm('刪除行事','確定要刪除這筆行事嗎？此操作無法復原。','',function(){doDeleteEvent(id);});
+}
+function doDeleteEvent(id){
   apiPost({action:'deleteEvent',token:state.token,id:id}).then(function(res){
     if(!res.ok){toast(res.error||'刪除失敗。');handleAuthError(res);return;}
     state.events=state.events.filter(function(e){return e.id!==id;});
@@ -633,10 +663,11 @@ function deleteAllOthersEvents(){
   if(!state.me||state.me.id!=='admin')return;
   var count=state.events.filter(function(e){return e.userId!=='admin';}).length;
   if(!count){toast('目前沒有其他使用者的行事。');return;}
-  if(!confirm('確定要刪除所有其他使用者已填入的 '+count+' 筆行事嗎？\n\n系統管理者自己的行事會保留，此操作無法復原。'))return;
-  var typed=prompt('這是無法復原的操作。請輸入「全部刪除」確認執行：');
-  if(typed===null)return;
-  if(typed.trim()!=='全部刪除'){toast('輸入不正確，已取消刪除。');return;}
+  showConfirm('刪除所有使用者行事',
+    '確定要刪除所有其他使用者已填入的 '+count+' 筆行事嗎？系統管理者自己的行事會保留，此操作無法復原。',
+    '全部刪除',function(){doDeleteAllOthersEvents();});
+}
+function doDeleteAllOthersEvents(){
   var btn=$('deleteAllOthersBtn');btn.disabled=true;
   apiPost({action:'deleteAllOthersEvents',token:state.token}).then(function(res){
     btn.disabled=false;
@@ -725,6 +756,13 @@ $('deleteAllOthersBtn').addEventListener('click',deleteAllOthersEvents);
 $('changePasswordBtn').addEventListener('click',function(){openPasswordModal(false);});
 $('keepPasswordBtn').addEventListener('click',function(){$('passwordOverlay').classList.remove('open');});
 $('doChangePasswordBtn').addEventListener('click',doChangePassword);
+$('confirmCancelBtn').addEventListener('click',function(){
+  $('confirmOverlay').classList.remove('open');confirmCallback=null;});
+$('confirmOkBtn').addEventListener('click',function(){
+  if(confirmRequireText&&$('confirmInput').value.trim()!==confirmRequireText){
+    $('confirmError').textContent='輸入不正確，請輸入「'+confirmRequireText+'」。';return;}
+  $('confirmOverlay').classList.remove('open');
+  var cb=confirmCallback;confirmCallback=null;if(cb)cb();});
 $('doLoginBtn').addEventListener('click',doLogin);
 $('loginPassword').addEventListener('keydown',function(e){if(e.key==='Enter')doLogin();});
 $('saveEventBtn').addEventListener('click',saveEvent);
