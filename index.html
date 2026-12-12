@@ -447,7 +447,7 @@ function monthGridHTML(year,month){
     var noteChips=weekNotes.map(function(n){
       var c=noteColorOf(n);
       return '<span class="chip" style="border-left-color:'+esc(c)+';background:'+esc(c)+'30">'+
-        esc(n.content)+' <span class="who">（'+esc(n.title)+'）</span></span>';
+        esc(n.content)+' <span class="who">('+esc(n.title)+')</span></span>';
     }).join('');
     html+='<div class="weekNote" data-week="'+weekKey+'" title="點選查看／新增本週重大行事">'+
       (noteChips||(state.me?'<span class="empty">點選填寫</span>':''))+'</div>';
@@ -517,7 +517,7 @@ function drawMonthCanvas(year,month,semLabel){
       var weekKey=dateKey(monday.getFullYear(),monday.getMonth()+1,monday.getDate());
       var noteLines=[];
       notesOfWeek(weekKey).forEach(function(n){
-        noteLines=noteLines.concat(wrapTextLines(ctx,n.content+'（'+n.title+'）',noteColW-22));
+        noteLines=noteLines.concat(wrapTextLines(ctx,n.content+'('+n.title+')',noteColW-22));
       });
       var noteH=noteLines.length*lineH+Math.round(18*scale);
       if(noteH>rowH)rowH=noteH;
