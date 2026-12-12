@@ -484,7 +484,7 @@ function drawMonthCanvas(year,month,semLabel){
       var weekKey=dateKey(monday.getFullYear(),monday.getMonth()+1,monday.getDate());
       var noteLines=[];
       notesOfWeek(weekKey).forEach(function(n){
-        noteLines=noteLines.concat(wrapTextLines(ctx,n.content+'（'+n.office+'・'+n.title+'）',noteColW-22));
+        noteLines=noteLines.concat(wrapTextLines(ctx,n.content+'（'+n.title+'）',noteColW-22));
       });
       var noteH=noteLines.length*lineH+Math.round(18*scale);
       if(noteH>rowH)rowH=noteH;
