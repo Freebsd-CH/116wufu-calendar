@@ -460,8 +460,8 @@ function monthGridHTML(year,month){
         var u=userById(ev.userId);
         return '<span class="chip" style="border-left-color:'+esc(u.color)+
           ';background:'+esc(u.color)+'30" title="'+
-          esc(ev.content+'（'+u.office+'・'+u.title+'）')+'">'+
-          esc(ev.content)+' <span class="who">（'+esc(u.title)+'）</span></span>';}).join('');
+          esc(ev.content+'('+u.office+'・'+u.title+')')+'">'+
+          esc(ev.content)+' <span class="who">('+esc(u.title)+')</span></span>';}).join('');
       var holiday=holidayOf(key);
       html+='<div class="day '+cls+(key===todayKey?' today':'')+(holiday?' holiday':'')+
         '" data-date="'+key+'"><div class="num">'+dayNum+'</div>'+
@@ -531,7 +531,7 @@ function drawMonthCanvas(year,month,semLabel){
           if(cell.holiday)cellH+=Math.round(34*scale);
           evs.forEach(function(ev){
             var u=userById(ev.userId);
-            var lines=wrapTextLines(ctx,ev.content+'（'+u.title+'）',colW-30);
+            var lines=wrapTextLines(ctx,ev.content+'('+u.title+')',colW-30);
             var chipH=lines.length*lineH+Math.round(10*scale);
             cell.chips.push({lines:lines,color:u.color,height:chipH});
             cellH+=chipH+Math.round(6*scale);
