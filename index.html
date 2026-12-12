@@ -893,7 +893,7 @@ function renderWeeklyNoteList(){
     return '<div class="eventItem" style="border-left-color:'+esc(c)+'">'+
       '<div class="what">'+esc(n.content)+'</div>'+
       '<div class="who"><span class="dot" style="background:'+esc(c)+'"></span> '+
-      esc(n.office)+'・'+esc(n.title)+'</div>'+
+      esc(n.title)+'</div>'+
       (mine?'<div class="ops"><button class="btn small" data-note-edit="'+esc(n.id)+'">修改</button>'+
         '<button class="btn small danger" data-note-delete="'+esc(n.id)+'">刪除</button></div>':'')+
       '</div>';
