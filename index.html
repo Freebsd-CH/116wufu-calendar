@@ -107,6 +107,7 @@
   <h1>五福國小116學年度校務行事曆<span class="sub">導師與科任教師可直接瀏覽，不需登入</span></h1>
   <div id="userBar"><span class="dot" id="userDot"></span><span id="userName"></span>
     <button class="btn small" id="changePasswordBtn">修改密碼</button>
+    <button class="btn small" id="resetPasswordBtn" style="display:none">重設使用者密碼</button>
     <button class="btn small danger" id="deleteAllOthersBtn" style="display:none">刪除所有使用者行事</button>
     <button class="btn small" id="logoutBtn">登出</button></div>
   <button class="btn primary" id="loginBtn">處室登入</button>
@@ -167,6 +168,20 @@
     <div class="modalActions">
       <button class="btn" id="keepPasswordBtn">繼續使用原密碼</button>
       <button class="btn primary" id="doChangePasswordBtn">更改密碼</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="resetPasswordOverlay">
+  <div class="modal">
+    <div class="closeRow"><h2>重設使用者密碼</h2><button class="xBtn" data-close="resetPasswordOverlay">✕</button></div>
+    <p class="hint">選擇忘記密碼的使用者，將他的密碼恢復為預設密碼。重設後該使用者需用預設密碼重新登入，登入後可再自行更改。</p>
+    <label class="field" for="resetUser">請點選使用者</label>
+    <select id="resetUser"></select>
+    <div class="error" id="resetPasswordError"></div>
+    <div class="modalActions">
+      <button class="btn" data-close="resetPasswordOverlay">取消</button>
+      <button class="btn primary" id="doResetPasswordBtn">恢復預設密碼</button>
     </div>
   </div>
 </div>
@@ -315,6 +330,7 @@ function renderUserBar(){
     $('userDot').style.background=state.me.color;
     $('userName').textContent=state.me.office+'・'+state.me.title;
     $('deleteAllOthersBtn').style.display=state.me.id==='admin'?'':'none';
+    $('resetPasswordBtn').style.display=state.me.id==='admin'?'':'none';
   }else{$('loginBtn').style.display='';$('userBar').style.display='none';}
 }
 function eventsOn(key){
@@ -725,6 +741,27 @@ function doChangePassword(){
     toast('密碼已更改，下次登入請使用新密碼');
   }).catch(function(err){btn.disabled=false;$('passwordError').textContent='更改密碼失敗：'+err.message;});
 }
+function openResetPasswordModal(){
+  var sel=$('resetUser');
+  sel.innerHTML=state.users.filter(function(u){return u.id!=='admin';}).map(function(u){
+    return '<option value="'+esc(u.id)+'">'+esc(u.office)+'・'+esc(u.title)+'</option>';
+  }).join('');
+  $('resetPasswordError').textContent='';
+  $('resetPasswordOverlay').classList.add('open');
+}
+function doResetPassword(){
+  var targetId=$('resetUser').value;
+  var target=userById(targetId);
+  showConfirm('重設密碼','確定要把「'+target.office+'・'+target.title+'」的密碼恢復為預設密碼嗎？','',function(){
+    var btn=$('doResetPasswordBtn');btn.disabled=true;$('resetPasswordError').textContent='';
+    apiPost({action:'adminResetPassword',token:state.token,targetUserId:targetId}).then(function(res){
+      btn.disabled=false;
+      if(!res.ok){$('resetPasswordError').textContent=res.error||'重設失敗。';handleAuthError(res);return;}
+      $('resetPasswordOverlay').classList.remove('open');
+      toast('已把「'+res.office+'・'+res.title+'」的密碼恢復為預設密碼');
+    }).catch(function(err){btn.disabled=false;$('resetPasswordError').textContent='重設失敗：'+err.message;});
+  });
+}
 function doLogout(){
   if(apiConfigured()&&state.token)apiPost({action:'logout',token:state.token}).catch(function(){});
   state.me=null;state.token='';storageRemove('wufuCalendarToken');
@@ -755,6 +792,8 @@ $('loginBtn').addEventListener('click',function(){
 $('logoutBtn').addEventListener('click',doLogout);
 $('deleteAllOthersBtn').addEventListener('click',deleteAllOthersEvents);
 $('changePasswordBtn').addEventListener('click',function(){openPasswordModal(false);});
+$('resetPasswordBtn').addEventListener('click',openResetPasswordModal);
+$('doResetPasswordBtn').addEventListener('click',doResetPassword);
 $('keepPasswordBtn').addEventListener('click',function(){$('passwordOverlay').classList.remove('open');});
 $('doChangePasswordBtn').addEventListener('click',doChangePassword);
 $('confirmCancelBtn').addEventListener('click',function(){
