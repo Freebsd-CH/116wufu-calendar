@@ -44,7 +44,12 @@
   .weekHead .sun{color:var(--sun)} .weekHead .sat{color:var(--sat)}
   .day{min-height:112px;min-width:0;overflow:hidden;padding:6px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);cursor:pointer}
   .day:last-child{border-right:none} .day:hover{background:#FFFBEA}
-  .day.out{background:#F3F8F6;cursor:default} .day.today{background:var(--today)}
+  .day.out{background:#F3F8F6;cursor:default}
+  .day.holiday{background:#FFE3EC}
+  .day.holiday:hover{background:#FFD1E0}
+  .day.holiday .num{color:#C2185B}
+  .holidayBadge{display:block;background:#D81B60;color:#fff;font-weight:800;font-size:12.5px;
+    line-height:1.4;padding:3px 7px;border-radius:6px;margin-bottom:4px;overflow-wrap:anywhere} .day.today{background:var(--today)}
   .day .num{font-weight:800;font-size:15px;margin-bottom:4px}
   .day.sun .num{color:var(--sun)} .day.sat .num{color:var(--sat)}
   .day.today .num{display:inline-block;background:#FFC300;color:#5C4300;border-radius:50%;width:26px;height:26px;line-height:26px;text-align:center}
@@ -227,6 +232,7 @@
 <div class="overlay" id="dayOverlay">
   <div class="modal">
     <div class="closeRow"><h2 id="dayTitle"></h2><button class="xBtn" data-close="dayOverlay">✕</button></div>
+    <div id="holidayBanner" class="holidayBadge" style="display:none;font-size:15px;padding:8px 12px;margin-bottom:10px"></div>
     <div id="dayEvents"></div>
     <div id="editorBox" style="display:none">
       <label class="field" for="eventContent" id="editorLabel">新增我的行事</label>
@@ -274,8 +280,14 @@ var SEMESTERS = {
   1:[[2027,7],[2027,8],[2027,9],[2027,10],[2027,11],[2027,12],[2028,1]],
   2:[[2028,2],[2028,3],[2028,4],[2028,5],[2028,6]]
 };
+/* 國定假日（含補假）：先標 2027 年部分，2028 年待官方公告後再補 */
+var HOLIDAYS = {
+  '2027-09-15':'中秋節','2027-09-28':'教師節',
+  '2027-10-10':'國慶日','2027-10-11':'國慶日補假','2027-10-25':'臺灣光復節',
+  '2027-12-24':'行憲紀念日補假','2027-12-25':'行憲紀念日','2027-12-31':'元旦補假'
+};
 var WEEKDAYS = ['週一','週二','週三','週四','週五','週六','週日'];
-var state = {users:FALLBACK_USERS.slice(),events:[],semester:1,monthIndex:0,
+var state = {users:FALLBACK_USERS.slice(),events:[],weeklyNotes:[],semester:1,monthIndex:0,
   me:null,token:storageGet('wufuCalendarToken'),selectedDate:'',editingId:''};
 
 function $(id){return document.getElementById(id);}
@@ -431,8 +443,10 @@ function monthGridHTML(year,month){
           ';background:'+esc(u.color)+'30" title="'+
           esc(ev.content+'（'+u.office+'・'+u.title+'）')+'">'+
           esc(ev.content)+' <span class="who">（'+esc(u.title)+'）</span></span>';}).join('');
-      html+='<div class="day '+cls+(key===todayKey?' today':'')+'" data-date="'+key+
-        '"><div class="num">'+dayNum+'</div>'+chips+'</div>';
+      var holiday=HOLIDAYS[key];
+      html+='<div class="day '+cls+(key===todayKey?' today':'')+(holiday?' holiday':'')+
+        '" data-date="'+key+'"><div class="num">'+dayNum+'</div>'+
+        (holiday?'<span class="holidayBadge">放假・'+esc(holiday)+'</span>':'')+chips+'</div>';
     }
     html+='</div>';
   }
@@ -491,8 +505,11 @@ function drawMonthCanvas(year,month,semLabel){
       for(var c=0;c<7;c++){
         var dayNum=r*7+c-startOffset+1,cell={dayNum:dayNum,chips:[]};
         if(dayNum>=1&&dayNum<=daysInMonth){
-          var evs=eventsOn(dateKey(year,month,dayNum));
+          var key=dateKey(year,month,dayNum);
+          cell.holiday=HOLIDAYS[key]||'';
+          var evs=eventsOn(key);
           var cellH=Math.round(36*scale);
+          if(cell.holiday)cellH+=Math.round(34*scale);
           evs.forEach(function(ev){
             var u=userById(ev.userId);
             var lines=wrapTextLines(ctx,ev.content+'（'+u.title+'）',colW-30);
@@ -540,7 +557,7 @@ function drawMonthCanvas(year,month,semLabel){
     row.cells.forEach(function(cell,c){
       var x=gridX+noteColW+c*colW;
       var inMonth=cell.dayNum>=1&&cell.dayNum<=daysInMonth;
-      ctx.fillStyle=inMonth?'#ffffff':'#F3F8F6';
+      ctx.fillStyle=!inMonth?'#F3F8F6':(cell.holiday?'#FFE3EC':'#ffffff');
       ctx.fillRect(x,y,colW,row.height);
       ctx.strokeStyle='#CDE9DD';ctx.lineWidth=2;
       ctx.strokeRect(x,y,colW,row.height);
@@ -550,6 +567,14 @@ function drawMonthCanvas(year,month,semLabel){
       ctx.font='bold '+Math.round(24*scale)+'px '+fontFamily;
       ctx.fillText(String(cell.dayNum),x+10,y+Math.round(30*scale));
       var cy=y+Math.round(38*scale);
+      if(cell.holiday){
+        ctx.fillStyle='#D81B60';
+        ctx.fillRect(x+6,cy,colW-12,Math.round(30*scale));
+        ctx.fillStyle='#ffffff';
+        ctx.font='bold '+Math.round(20*scale)+'px '+fontFamily;
+        ctx.fillText('放假・'+cell.holiday,x+14,cy+Math.round(22*scale));
+        cy+=Math.round(36*scale);
+      }
       cell.chips.forEach(function(chip){
         ctx.globalAlpha=0.20;ctx.fillStyle=chip.color;
         ctx.fillRect(x+6,cy,colW-12,chip.height);
@@ -665,6 +690,12 @@ function printCalendar(scope){
 
 /* 日期明細與編輯 */
 function openDay(key){
+  var holidayBanner=$('holidayBanner');
+  if(holidayBanner){
+    if(HOLIDAYS[key]){holidayBanner.style.display='block';
+      holidayBanner.textContent='放假・'+HOLIDAYS[key];}
+    else holidayBanner.style.display='none';
+  }
   state.selectedDate=key;state.editingId='';
   $('eventContent').value='';$('eventError').textContent='';
   var p=key.split('-'),d=new Date(+p[0],+p[1]-1,+p[2]);
