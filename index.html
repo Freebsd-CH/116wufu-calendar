@@ -317,7 +317,7 @@ function loadData(){
   apiGet().then(function(res){
     if(!res.ok)throw new Error(res.error||'載入失敗');
     if(res.users&&res.users.length)state.users=res.users.map(freshColor);
-    state.events=res.events||[];state.weeklyNotes=res.weeklyNotes||[];
+    state.events=res.events||[];state.weeklyNotes=res.weeklyNotes||[];state.loaded=true;
     $('status').textContent='共 '+state.events.length+' 筆行事，點選日期可看明細。';
     renderAll();
   }).catch(function(err){
@@ -362,6 +362,7 @@ function eventsOn(key){
   });
 }
 function renderCalendar(){
+  if(state.loaded)$('status').textContent='共 '+state.events.length+' 筆行事，點選日期可看明細。';
   var months=SEMESTERS[state.semester],ym=months[state.monthIndex];
   var year=ym[0],month=ym[1];
   $('monthLabel').textContent=year+' 年 '+month+' 月';
