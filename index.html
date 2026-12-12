@@ -105,6 +105,8 @@
 <header>
   <h1>五福國小116學年度校務行事曆<span class="sub">導師與科任教師可直接瀏覽，不需登入</span></h1>
   <div id="userBar"><span class="dot" id="userDot"></span><span id="userName"></span>
+    <button class="btn small" id="changePasswordBtn">修改密碼</button>
+    <button class="btn small danger" id="deleteAllOthersBtn" style="display:none">刪除所有使用者行事</button>
     <button class="btn small" id="logoutBtn">登出</button></div>
   <button class="btn primary" id="loginBtn">處室登入</button>
 </header>
@@ -141,11 +143,29 @@
     <label class="field" for="loginUser">請點選使用者</label>
     <select id="loginUser"></select>
     <label class="field" for="loginPassword">請輸入密碼</label>
-    <input type="password" id="loginPassword" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="numeric" placeholder="輸入密碼後按登入">
+    <input type="password" id="loginPassword" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="輸入密碼後按登入">
     <div class="error" id="loginError"></div>
     <div class="modalActions">
       <button class="btn" data-close="loginOverlay">取消</button>
       <button class="btn primary" id="doLoginBtn">登入</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="passwordOverlay">
+  <div class="modal">
+    <div class="closeRow"><h2>修改密碼</h2><button class="xBtn" data-close="passwordOverlay">✕</button></div>
+    <p class="hint" id="passwordHint">您可以繼續使用原密碼，也可以現在更改為較安全的密碼（至少 8 碼，建議英文加數字）。</p>
+    <label class="field" for="currentPassword">目前密碼</label>
+    <input type="password" id="currentPassword" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="請輸入目前密碼">
+    <label class="field" for="newPassword">新密碼（至少 8 碼）</label>
+    <input type="password" id="newPassword" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="建議英文加數字">
+    <label class="field" for="confirmPassword">再次輸入新密碼</label>
+    <input type="password" id="confirmPassword" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="請再輸入一次新密碼">
+    <div class="error" id="passwordError"></div>
+    <div class="modalActions">
+      <button class="btn" id="keepPasswordBtn">繼續使用原密碼</button>
+      <button class="btn primary" id="doChangePasswordBtn">更改密碼</button>
     </div>
   </div>
 </div>
@@ -189,10 +209,11 @@ var FALLBACK_USERS = [
   {id:'u09',office:'總務處',title:'出納組長',color:'#FF9E00'},
   {id:'u10',office:'人事室',title:'人事主任',color:'#8338EC'},
   {id:'u11',office:'會計室',title:'會計主任',color:'#E53888'},
-  {id:'u12',office:'幼兒園',title:'幼兒園主任',color:'#E0A800'}
+  {id:'u12',office:'幼兒園',title:'幼兒園主任',color:'#E0A800'},
+  {id:'admin',office:'系統',title:'管理者',color:'#263238',role:'admin'}
 ];
 /* 清新版使用者色票（覆蓋試算表舊顏色，圖例/行事/PDF 一致） */
-var USER_COLORS={u01:'#E63946',u02:'#0077B6',u03:'#00BBF9',u04:'#008F6B',u05:'#38B000',u06:'#00C9A7',u07:'#05B386',u08:'#F77F00',u09:'#FF9E00',u10:'#8338EC',u11:'#E53888',u12:'#E0A800'};
+var USER_COLORS={u01:'#E63946',u02:'#0077B6',u03:'#00BBF9',u04:'#008F6B',u05:'#38B000',u06:'#00C9A7',u07:'#05B386',u08:'#F77F00',u09:'#FF9E00',u10:'#8338EC',u11:'#E53888',u12:'#E0A800',admin:'#263238'};
 function freshColor(u){if(u&&USER_COLORS[u.id])u.color=USER_COLORS[u.id];return u;}
 /* 116學年度：第一學期 2027/7–2028/1；第二學期 2028/2–2028/6 */
 var SEMESTERS = {
@@ -276,6 +297,7 @@ function renderUserBar(){
     $('loginBtn').style.display='none';$('userBar').style.display='flex';
     $('userDot').style.background=state.me.color;
     $('userName').textContent=state.me.office+'・'+state.me.title;
+    $('deleteAllOthersBtn').style.display=state.me.id==='admin'?'':'none';
   }else{$('loginBtn').style.display='';$('userBar').style.display='none';}
 }
 function eventsOn(key){
@@ -549,7 +571,7 @@ function renderDayEvents(){
     $('dayEvents').innerHTML='<div class="empty">這一天目前沒有行事。</div>';
   }else{
     $('dayEvents').innerHTML=evs.map(function(ev){
-      var u=userById(ev.userId),mine=state.me&&ev.userId===state.me.id;
+      var u=userById(ev.userId),mine=state.me&&(ev.userId===state.me.id||state.me.id==='admin');
       var ops=mine?'<div class="ops"><button class="btn small" data-edit="'+esc(ev.id)+
         '">修改</button><button class="btn small danger" data-del="'+esc(ev.id)+'">刪除</button></div>':'';
       return '<div class="eventItem" style="border-left-color:'+esc(u.color)+'">'+
@@ -563,8 +585,13 @@ function renderDayEvents(){
     btn.addEventListener('click',function(){deleteEvent(btn.getAttribute('data-del'));});});
   if(state.me){
     $('editorBox').style.display='block';
-    $('dayHint').textContent='您只能新增、修改、刪除自己的行事，其他處室的行事僅供瀏覽。';
-    $('editorLabel').textContent=state.editingId?'修改我的行事':'新增我的行事';
+    if(state.me.id==='admin'){
+      $('dayHint').textContent='您是系統管理者，可新增行事，也可修改、刪除所有人的行事。';
+      $('editorLabel').textContent=state.editingId?'修改行事':'新增行事';
+    }else{
+      $('dayHint').textContent='您只能新增、修改、刪除自己的行事，其他處室的行事僅供瀏覽。';
+      $('editorLabel').textContent=state.editingId?'修改我的行事':'新增我的行事';
+    }
     $('cancelEditBtn').style.display=state.editingId?'':'none';
   }else{
     $('editorBox').style.display='none';
@@ -602,6 +629,23 @@ function deleteEvent(id){
     renderCalendar();renderDayEvents();toast('已刪除');
   }).catch(function(err){toast('刪除失敗：'+err.message);});
 }
+function deleteAllOthersEvents(){
+  if(!state.me||state.me.id!=='admin')return;
+  var count=state.events.filter(function(e){return e.userId!=='admin';}).length;
+  if(!count){toast('目前沒有其他使用者的行事。');return;}
+  if(!confirm('確定要刪除所有其他使用者已填入的 '+count+' 筆行事嗎？\n\n系統管理者自己的行事會保留，此操作無法復原。'))return;
+  var typed=prompt('這是無法復原的操作。請輸入「全部刪除」確認執行：');
+  if(typed===null)return;
+  if(typed.trim()!=='全部刪除'){toast('輸入不正確，已取消刪除。');return;}
+  var btn=$('deleteAllOthersBtn');btn.disabled=true;
+  apiPost({action:'deleteAllOthersEvents',token:state.token}).then(function(res){
+    btn.disabled=false;
+    if(!res.ok){toast(res.error||'刪除失敗。');handleAuthError(res);return;}
+    state.events=state.events.filter(function(e){return e.userId==='admin';});
+    state.editingId='';$('eventContent').value='';
+    renderCalendar();toast('已刪除其他使用者的 '+res.deleted+' 筆行事');
+  }).catch(function(err){btn.disabled=false;toast('刪除失敗：'+err.message);});
+}
 function handleAuthError(res){
   if(res&&/登入已過期/.test(res.error||'')){
     state.me=null;state.token='';storageRemove('wufuCalendarToken');renderUserBar();
@@ -621,7 +665,33 @@ function doLogin(){
     storageSet('wufuCalendarToken',res.token);
     $('loginPassword').value='';$('loginOverlay').classList.remove('open');
     renderUserBar();toast('歡迎，'+res.user.office+'・'+res.user.title);loadData();
+    if(res.passwordWeak)openPasswordModal(true);
   }).catch(function(err){btn.disabled=false;$('loginError').textContent='登入失敗：'+err.message;});
+}
+function openPasswordModal(afterLogin){
+  $('currentPassword').value='';$('newPassword').value='';$('confirmPassword').value='';
+  $('passwordError').textContent='';
+  $('passwordHint').textContent=afterLogin
+    ?'您目前的密碼較簡單，為了登入安全，建議更改為至少 8 碼（英文加數字）。您也可以選擇繼續使用原密碼，之後隨時可從右上角「修改密碼」更改。'
+    :'您可以繼續使用原密碼，也可以現在更改為較安全的密碼（至少 8 碼，建議英文加數字）。';
+  $('passwordOverlay').classList.add('open');
+  setTimeout(function(){$('currentPassword').focus();},50);
+}
+function doChangePassword(){
+  var current=normalizePassword($('currentPassword').value);
+  var next=normalizePassword($('newPassword').value);
+  var confirmPw=normalizePassword($('confirmPassword').value);
+  if(!current){$('passwordError').textContent='請輸入目前密碼。';return;}
+  if(next.length<8){$('passwordError').textContent='新密碼請至少 8 碼（建議英文加數字）。';return;}
+  if(next!==confirmPw){$('passwordError').textContent='兩次輸入的新密碼不一致。';return;}
+  if(next===current){$('passwordError').textContent='新密碼不可與目前密碼相同。';return;}
+  var btn=$('doChangePasswordBtn');btn.disabled=true;$('passwordError').textContent='';
+  apiPost({action:'changePassword',token:state.token,currentPassword:current,newPassword:next}).then(function(res){
+    btn.disabled=false;
+    if(!res.ok){$('passwordError').textContent=res.error||'更改密碼失敗。';handleAuthError(res);return;}
+    $('passwordOverlay').classList.remove('open');
+    toast('密碼已更改，下次登入請使用新密碼');
+  }).catch(function(err){btn.disabled=false;$('passwordError').textContent='更改密碼失敗：'+err.message;});
 }
 function doLogout(){
   if(apiConfigured()&&state.token)apiPost({action:'logout',token:state.token}).catch(function(){});
@@ -651,6 +721,10 @@ $('loginBtn').addEventListener('click',function(){
   $('loginError').textContent='';$('loginOverlay').classList.add('open');
   setTimeout(function(){$('loginPassword').focus();},50);});
 $('logoutBtn').addEventListener('click',doLogout);
+$('deleteAllOthersBtn').addEventListener('click',deleteAllOthersEvents);
+$('changePasswordBtn').addEventListener('click',function(){openPasswordModal(false);});
+$('keepPasswordBtn').addEventListener('click',function(){$('passwordOverlay').classList.remove('open');});
+$('doChangePasswordBtn').addEventListener('click',doChangePassword);
 $('doLoginBtn').addEventListener('click',doLogin);
 $('loginPassword').addEventListener('keydown',function(e){if(e.key==='Enter')doLogin();});
 $('saveEventBtn').addEventListener('click',saveEvent);
