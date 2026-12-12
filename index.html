@@ -39,7 +39,7 @@
     border-right:2px solid #FFD54F;border-bottom:1px solid var(--line);cursor:pointer;
     font-size:13px;line-height:1.5;font-weight:700;color:#5D4037;overflow-wrap:anywhere;white-space:pre-wrap}
   .weekNote:hover{background:#FFF3C4}
-  .weekNote .who{display:block;margin-top:4px;color:#8D6E63;font-weight:700;font-size:11.5px}
+  .weekNote .who{display:flex;align-items:center;gap:5px;margin-top:4px;color:#8D6E63;font-weight:700;font-size:11.5px}
   .weekNote .empty{color:#B0A090;font-weight:600}
   .weekHead .sun{color:var(--sun)} .weekHead .sat{color:var(--sat)}
   .day{min-height:112px;min-width:0;overflow:hidden;padding:6px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);cursor:pointer}
@@ -317,7 +317,8 @@ function loadData(){
   apiGet().then(function(res){
     if(!res.ok)throw new Error(res.error||'載入失敗');
     if(res.users&&res.users.length)state.users=res.users.map(freshColor);
-    state.events=res.events||[];state.weeklyNotes=res.weeklyNotes||[];state.loaded=true;
+    state.events=Array.isArray(res.events)?res.events:[];
+    state.weeklyNotes=Array.isArray(res.weeklyNotes)?res.weeklyNotes:[];state.loaded=true;
     $('status').textContent='共 '+state.events.length+' 筆行事，點選日期可看明細。';
     renderAll();
   }).catch(function(err){
@@ -327,7 +328,13 @@ function loadData(){
 }
 
 /* 畫面 */
-function renderAll(){renderLegend();renderLoginOptions();renderUserBar();renderCalendar();}
+function renderAll(){
+  try{renderLegend();}catch(e){}
+  try{renderLoginOptions();}catch(e){}
+  try{renderUserBar();}catch(e){}
+  try{renderCalendar();}catch(e){
+    $('status').textContent='月曆顯示發生錯誤：'+e.message+'，請重新整理；若持續發生請通知管理者。';}
+}
 function renderLegend(){
   $('legendItems').innerHTML=state.users.map(function(u){
     return '<span><span class="dot" style="background:'+esc(u.color)+'"></span>'+
@@ -391,8 +398,13 @@ function monthGridHTML(year,month){
     var monday=new Date(year,month-1,row*7-startOffset+1);
     var weekKey=dateKey(monday.getFullYear(),monday.getMonth()+1,monday.getDate());
     var note=state.weeklyNotes.filter(function(n){return n.weekStart===weekKey;})[0];
-    html+='<div class="weekNote" data-week="'+weekKey+'" title="點選編輯本週重大行事">'+
-      (note?esc(note.content)+'<span class="who">（'+esc(note.title)+'）</span>'
+    var noteUser=note?state.users.filter(function(u){
+      return u.id===note.userId||(u.office===note.office&&u.title===note.title);})[0]:null;
+    var noteColor=noteUser?noteUser.color:'#FFB300';
+    html+='<div class="weekNote" data-week="'+weekKey+'" title="點選編輯本週重大行事"'+
+      (note?' style="border-left:6px solid '+esc(noteColor)+';background:'+esc(noteColor)+'22"':'')+'>'+
+      (note?esc(note.content)+'<span class="who"><span class="dot" style="background:'+
+        esc(noteColor)+'"></span> '+esc(note.office)+'・'+esc(note.title)+'</span>'
            :'<span class="empty">點選填寫</span>')+'</div>';
     for(var col=0;col<7;col++){
       var dayNum=row*7+col-startOffset+1;
@@ -457,7 +469,7 @@ function drawMonthCanvas(year,month,semLabel){
       var monday=new Date(year,month-1,r*7-startOffset+1);
       var weekKey=dateKey(monday.getFullYear(),monday.getMonth()+1,monday.getDate());
       var note=state.weeklyNotes.filter(function(n){return n.weekStart===weekKey;})[0];
-      var noteLines=note?wrapTextLines(ctx,note.content+'（'+note.title+'）',noteColW-22):[];
+      var noteLines=note?wrapTextLines(ctx,note.content+'（'+note.office+'・'+note.title+'）',noteColW-22):[];
       var noteH=noteLines.length*lineH+Math.round(18*scale);
       if(noteH>rowH)rowH=noteH;
       for(var c=0;c<7;c++){
