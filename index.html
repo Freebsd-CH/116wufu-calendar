@@ -181,13 +181,15 @@
 <div class="overlay" id="weeklyNoteOverlay">
   <div class="modal">
     <div class="closeRow"><h2 id="weeklyNoteTitle">本週重大行事</h2><button class="xBtn" data-close="weeklyNoteOverlay">✕</button></div>
-    <p class="hint">登入使用者都可編輯；清空內容後儲存即可刪除這一週的重大行事。</p>
-    <label class="field" for="weeklyNoteContent">重大行事內容</label>
+    <p class="hint">每位使用者各自輸入、互不覆蓋；只能修改／刪除自己輸入的（系統管理者可處理全部）。</p>
+    <div id="weeklyNoteList"></div>
+    <label class="field" for="weeklyNoteContent" id="weeklyNoteFormLabel">新增我的本週重大行事</label>
     <textarea id="weeklyNoteContent" rows="5" maxlength="500" placeholder="例如：週三校外教學、週五運動會預演"></textarea>
     <div class="error" id="weeklyNoteError"></div>
     <div class="modalActions">
-      <button class="btn" data-close="weeklyNoteOverlay">取消</button>
-      <button class="btn primary" id="saveWeeklyNoteBtn">儲存</button>
+      <button class="btn" id="cancelWeeklyEditBtn" style="display:none">取消編輯</button>
+      <button class="btn" data-close="weeklyNoteOverlay">關閉</button>
+      <button class="btn primary" id="saveWeeklyNoteBtn">新增</button>
     </div>
   </div>
 </div>
@@ -385,6 +387,19 @@ function renderCalendar(){
     el.addEventListener('click',function(){openWeeklyNote(el.getAttribute('data-week'));});
   });
 }
+function notesOfWeek(weekKey){
+  return state.weeklyNotes.filter(function(n){return n.weekStart===weekKey;}).sort(function(a,b){
+    var ia=state.users.findIndex(function(u){return u.id===a.userId;});
+    var ib=state.users.findIndex(function(u){return u.id===b.userId;});
+    if(ia!==ib)return ia-ib;
+    return String(a.createdAt||'')<String(b.createdAt||'')?-1:1;
+  });
+}
+function noteColorOf(n){
+  var u=state.users.filter(function(x){
+    return x.id===n.userId||(x.office===n.office&&x.title===n.title);})[0];
+  return u?u.color:'#FFB300';
+}
 function monthGridHTML(year,month){
   var first=new Date(year,month-1,1);
   var startOffset=(first.getDay()+6)%7; /* 週一為每週第一天 */
@@ -397,15 +412,14 @@ function monthGridHTML(year,month){
     html+='<div class="weekRow">';
     var monday=new Date(year,month-1,row*7-startOffset+1);
     var weekKey=dateKey(monday.getFullYear(),monday.getMonth()+1,monday.getDate());
-    var note=state.weeklyNotes.filter(function(n){return n.weekStart===weekKey;})[0];
-    var noteUser=note?state.users.filter(function(u){
-      return u.id===note.userId||(u.office===note.office&&u.title===note.title);})[0]:null;
-    var noteColor=noteUser?noteUser.color:'#FFB300';
-    html+='<div class="weekNote" data-week="'+weekKey+'" title="點選編輯本週重大行事"'+
-      (note?' style="border-left:6px solid '+esc(noteColor)+';background:'+esc(noteColor)+'22"':'')+'>'+
-      (note?esc(note.content)+'<span class="who"><span class="dot" style="background:'+
-        esc(noteColor)+'"></span> '+esc(note.office)+'・'+esc(note.title)+'</span>'
-           :'<span class="empty">點選填寫</span>')+'</div>';
+    var weekNotes=notesOfWeek(weekKey);
+    var noteChips=weekNotes.map(function(n){
+      var c=noteColorOf(n);
+      return '<span class="chip" style="border-left-color:'+esc(c)+';background:'+esc(c)+'30">'+
+        esc(n.content)+' <span class="who">（'+esc(n.title)+'）</span></span>';
+    }).join('');
+    html+='<div class="weekNote" data-week="'+weekKey+'" title="點選查看／新增本週重大行事">'+
+      (noteChips||'<span class="empty">點選填寫</span>')+'</div>';
     for(var col=0;col<7;col++){
       var dayNum=row*7+col-startOffset+1;
       var cls=col===6?'sun':col===5?'sat':'';
@@ -468,8 +482,10 @@ function drawMonthCanvas(year,month,semLabel){
       var rowH=Math.round(96*scale),cells=[];
       var monday=new Date(year,month-1,r*7-startOffset+1);
       var weekKey=dateKey(monday.getFullYear(),monday.getMonth()+1,monday.getDate());
-      var note=state.weeklyNotes.filter(function(n){return n.weekStart===weekKey;})[0];
-      var noteLines=note?wrapTextLines(ctx,note.content+'（'+note.office+'・'+note.title+'）',noteColW-22):[];
+      var noteLines=[];
+      notesOfWeek(weekKey).forEach(function(n){
+        noteLines=noteLines.concat(wrapTextLines(ctx,n.content+'（'+n.office+'・'+n.title+'）',noteColW-22));
+      });
       var noteH=noteLines.length*lineH+Math.round(18*scale);
       if(noteH>rowH)rowH=noteH;
       for(var c=0;c<7;c++){
@@ -800,27 +816,80 @@ function doChangePassword(){
     toast('密碼已更改，下次登入請使用新密碼');
   }).catch(function(err){btn.disabled=false;$('passwordError').textContent='更改密碼失敗：'+err.message;});
 }
-var editingWeek='';
+var editingWeek='',editingNoteId='';
 function openWeeklyNote(weekKey){
-  if(!state.me){toast('請先登入後再編輯本週重大行事');openLogin();return;}
-  editingWeek=weekKey;
+  editingWeek=weekKey;editingNoteId='';
   var parts=weekKey.split('-');
   $('weeklyNoteTitle').textContent='本週重大行事（'+Number(parts[1])+'/'+Number(parts[2])+' 週一）';
-  var note=state.weeklyNotes.filter(function(n){return n.weekStart===weekKey;})[0];
-  $('weeklyNoteContent').value=note?note.content:'';
-  $('weeklyNoteError').textContent='';
+  $('weeklyNoteContent').value='';$('weeklyNoteError').textContent='';
+  $('weeklyNoteFormLabel').textContent='新增我的本週重大行事';
+  $('saveWeeklyNoteBtn').textContent='新增';
+  $('cancelWeeklyEditBtn').style.display='none';
+  renderWeeklyNoteList();
   $('weeklyNoteOverlay').classList.add('open');
 }
+function renderWeeklyNoteList(){
+  var notes=notesOfWeek(editingWeek);
+  if(!notes.length){
+    $('weeklyNoteList').innerHTML='<p class="hint">這一週尚無重大行事。</p>';return;
+  }
+  $('weeklyNoteList').innerHTML=notes.map(function(n){
+    var c=noteColorOf(n);
+    var mine=state.me&&(state.me.id===n.userId||state.me.id==='admin');
+    return '<div class="eventItem" style="border-left-color:'+esc(c)+'">'+
+      '<div class="what">'+esc(n.content)+'</div>'+
+      '<div class="who"><span class="dot" style="background:'+esc(c)+'"></span> '+
+      esc(n.office)+'・'+esc(n.title)+'</div>'+
+      (mine?'<div class="ops"><button class="btn small" data-note-edit="'+esc(n.id)+'">修改</button>'+
+        '<button class="btn small danger" data-note-delete="'+esc(n.id)+'">刪除</button></div>':'')+
+      '</div>';
+  }).join('');
+  Array.prototype.forEach.call(document.querySelectorAll('[data-note-edit]'),function(btn){
+    btn.addEventListener('click',function(){startEditWeeklyNote(btn.getAttribute('data-note-edit'));});
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-note-delete]'),function(btn){
+    btn.addEventListener('click',function(){deleteWeeklyNote(btn.getAttribute('data-note-delete'));});
+  });
+}
+function startEditWeeklyNote(id){
+  var n=state.weeklyNotes.filter(function(x){return x.id===id;})[0];
+  if(!n)return;
+  editingNoteId=id;
+  $('weeklyNoteContent').value=n.content;
+  $('weeklyNoteFormLabel').textContent='修改本週重大行事';
+  $('saveWeeklyNoteBtn').textContent='儲存修改';
+  $('cancelWeeklyEditBtn').style.display='';
+  $('weeklyNoteContent').focus();
+}
+function cancelEditWeeklyNote(){
+  editingNoteId='';$('weeklyNoteContent').value='';
+  $('weeklyNoteFormLabel').textContent='新增我的本週重大行事';
+  $('saveWeeklyNoteBtn').textContent='新增';
+  $('cancelWeeklyEditBtn').style.display='none';
+}
 function saveWeeklyNote(){
+  if(!state.me){toast('請先登入後再輸入本週重大行事');openLogin();return;}
+  if(!$('weeklyNoteContent').value.trim()){
+    $('weeklyNoteError').textContent='請輸入本週重大行事內容。';return;}
   var btn=$('saveWeeklyNoteBtn');btn.disabled=true;$('weeklyNoteError').textContent='';
-  apiPost({action:'saveWeeklyNote',token:state.token,weekStart:editingWeek,
+  apiPost({action:'saveWeeklyNote',token:state.token,weekStart:editingWeek,id:editingNoteId,
     content:$('weeklyNoteContent').value}).then(function(res){
     btn.disabled=false;
     if(!res.ok){$('weeklyNoteError').textContent=res.error||'儲存失敗。';handleAuthError(res);return;}
     state.weeklyNotes=res.weeklyNotes||[];
-    $('weeklyNoteOverlay').classList.remove('open');
-    renderCalendar();toast('本週重大行事已儲存');
+    cancelEditWeeklyNote();renderWeeklyNoteList();renderCalendar();
+    toast('本週重大行事已儲存');
   }).catch(function(err){btn.disabled=false;$('weeklyNoteError').textContent='儲存失敗：'+err.message;});
+}
+function deleteWeeklyNote(id){
+  showConfirm('刪除本週重大行事','確定要刪除這筆本週重大行事嗎？此操作無法復原。','',function(){
+    apiPost({action:'deleteWeeklyNote',token:state.token,id:id}).then(function(res){
+      if(!res.ok){toast(res.error||'刪除失敗');handleAuthError(res);return;}
+      state.weeklyNotes=res.weeklyNotes||[];
+      if(editingNoteId===id)cancelEditWeeklyNote();
+      renderWeeklyNoteList();renderCalendar();toast('已刪除');
+    }).catch(function(err){toast('刪除失敗：'+err.message);});
+  });
 }
 function openResetPasswordModal(){
   var sel=$('resetUser');
@@ -876,6 +945,7 @@ $('changePasswordBtn').addEventListener('click',function(){openPasswordModal(fal
 $('resetPasswordBtn').addEventListener('click',openResetPasswordModal);
 $('doResetPasswordBtn').addEventListener('click',doResetPassword);
 $('saveWeeklyNoteBtn').addEventListener('click',saveWeeklyNote);
+$('cancelWeeklyEditBtn').addEventListener('click',cancelEditWeeklyNote);
 $('keepPasswordBtn').addEventListener('click',function(){$('passwordOverlay').classList.remove('open');});
 $('doChangePasswordBtn').addEventListener('click',doChangePassword);
 $('confirmCancelBtn').addEventListener('click',function(){
