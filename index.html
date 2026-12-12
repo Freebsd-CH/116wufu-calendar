@@ -419,7 +419,7 @@ function monthGridHTML(year,month){
         esc(n.content)+' <span class="who">（'+esc(n.title)+'）</span></span>';
     }).join('');
     html+='<div class="weekNote" data-week="'+weekKey+'" title="點選查看／新增本週重大行事">'+
-      (noteChips||'<span class="empty">點選填寫</span>')+'</div>';
+      (noteChips||(state.me?'<span class="empty">點選填寫</span>':''))+'</div>';
     for(var col=0;col<7;col++){
       var dayNum=row*7+col-startOffset+1;
       var cls=col===6?'sun':col===5?'sat':'';
@@ -915,12 +915,12 @@ function doResetPassword(){
 function doLogout(){
   if(apiConfigured()&&state.token)apiPost({action:'logout',token:state.token}).catch(function(){});
   state.me=null;state.token='';storageRemove('wufuCalendarToken');
-  renderUserBar();toast('已登出');
+  renderUserBar();renderCalendar();toast('已登出');
 }
 function restoreSession(){
   if(!state.token||!apiConfigured())return;
   apiPost({action:'me',token:state.token}).then(function(res){
-    if(res.ok){state.me=freshColor(res.user);renderUserBar();}
+    if(res.ok){state.me=freshColor(res.user);renderUserBar();renderCalendar();}
     else{state.token='';storageRemove('wufuCalendarToken');}
   }).catch(function(){});
 }
