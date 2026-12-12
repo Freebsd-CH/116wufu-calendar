@@ -233,6 +233,15 @@
   <div class="modal">
     <div class="closeRow"><h2 id="dayTitle"></h2><button class="xBtn" data-close="dayOverlay">✕</button></div>
     <div id="holidayBanner" class="holidayBadge" style="display:none;font-size:15px;padding:8px 12px;margin-bottom:10px"></div>
+    <div id="holidayAdminBox" style="display:none;background:#FFF3E0;border:2px dashed #FFB300;border-radius:12px;padding:12px;margin-bottom:12px">
+      <div style="font-weight:800;margin-bottom:8px">放假日管理（系統管理者）</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <input type="text" id="holidayName" maxlength="30" placeholder="放假日名稱，例如：運動會補假" style="flex:1;min-width:180px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;font-size:15px;font-family:inherit">
+        <button class="btn primary" id="saveHolidayBtn">設為放假日</button>
+        <button class="btn danger" id="deleteHolidayBtn">刪除放假日</button>
+      </div>
+      <div class="error" id="holidayError"></div>
+    </div>
     <div id="dayEvents"></div>
     <div id="editorBox" style="display:none">
       <label class="field" for="eventContent" id="editorLabel">新增我的行事</label>
@@ -280,14 +289,18 @@ var SEMESTERS = {
   1:[[2027,7],[2027,8],[2027,9],[2027,10],[2027,11],[2027,12],[2028,1]],
   2:[[2028,2],[2028,3],[2028,4],[2028,5],[2028,6]]
 };
-/* 國定假日（含補假）：先標 2027 年部分，2028 年待官方公告後再補 */
+/* 國定假日（含補假）116學年度；管理者可在網站上刪除或新增放假日 */
 var HOLIDAYS = {
   '2027-09-15':'中秋節','2027-09-28':'教師節',
   '2027-10-10':'國慶日','2027-10-11':'國慶日補假','2027-10-25':'臺灣光復節',
-  '2027-12-24':'行憲紀念日補假','2027-12-25':'行憲紀念日','2027-12-31':'元旦補假'
+  '2027-12-24':'行憲紀念日補假','2027-12-25':'行憲紀念日','2027-12-31':'元旦補假',
+  '2028-01-01':'元旦','2028-01-24':'小年夜','2028-01-25':'除夕',
+  '2028-01-26':'春節（初一）','2028-01-27':'春節（初二）','2028-01-28':'春節（初三）',
+  '2028-02-28':'和平紀念日','2028-04-04':'兒童節・清明節',
+  '2028-05-01':'勞動節','2028-05-29':'端午節'
 };
 var WEEKDAYS = ['週一','週二','週三','週四','週五','週六','週日'];
-var state = {users:FALLBACK_USERS.slice(),events:[],weeklyNotes:[],semester:1,monthIndex:0,
+var state = {users:FALLBACK_USERS.slice(),events:[],weeklyNotes:[],holidayOverrides:[],semester:1,monthIndex:0,
   me:null,token:storageGet('wufuCalendarToken'),selectedDate:'',editingId:''};
 
 function $(id){return document.getElementById(id);}
@@ -332,7 +345,8 @@ function loadData(){
     if(!res.ok)throw new Error(res.error||'載入失敗');
     if(res.users&&res.users.length)state.users=res.users.map(freshColor);
     state.events=Array.isArray(res.events)?res.events:[];
-    state.weeklyNotes=Array.isArray(res.weeklyNotes)?res.weeklyNotes:[];state.loaded=true;
+    state.weeklyNotes=Array.isArray(res.weeklyNotes)?res.weeklyNotes:[];
+    state.holidayOverrides=Array.isArray(res.holidayOverrides)?res.holidayOverrides:[];state.loaded=true;
     $('status').textContent='共 '+state.events.length+' 筆行事，點選日期可看明細。';
     renderAll();
   }).catch(function(err){
@@ -399,6 +413,11 @@ function renderCalendar(){
     el.addEventListener('click',function(){openWeeklyNote(el.getAttribute('data-week'));});
   });
 }
+function holidayOf(key){
+  var ov=state.holidayOverrides.filter(function(o){return o.date===key;})[0];
+  if(ov)return ov.deleted?'':ov.name;
+  return HOLIDAYS[key]||'';
+}
 function notesOfWeek(weekKey){
   return state.weeklyNotes.filter(function(n){return n.weekStart===weekKey;}).sort(function(a,b){
     var ia=state.users.findIndex(function(u){return u.id===a.userId;});
@@ -443,7 +462,7 @@ function monthGridHTML(year,month){
           ';background:'+esc(u.color)+'30" title="'+
           esc(ev.content+'（'+u.office+'・'+u.title+'）')+'">'+
           esc(ev.content)+' <span class="who">（'+esc(u.title)+'）</span></span>';}).join('');
-      var holiday=HOLIDAYS[key];
+      var holiday=holidayOf(key);
       html+='<div class="day '+cls+(key===todayKey?' today':'')+(holiday?' holiday':'')+
         '" data-date="'+key+'"><div class="num">'+dayNum+'</div>'+
         (holiday?'<span class="holidayBadge">放假・'+esc(holiday)+'</span>':'')+chips+'</div>';
@@ -506,7 +525,7 @@ function drawMonthCanvas(year,month,semLabel){
         var dayNum=r*7+c-startOffset+1,cell={dayNum:dayNum,chips:[]};
         if(dayNum>=1&&dayNum<=daysInMonth){
           var key=dateKey(year,month,dayNum);
-          cell.holiday=HOLIDAYS[key]||'';
+          cell.holiday=holidayOf(key);
           var evs=eventsOn(key);
           var cellH=Math.round(36*scale);
           if(cell.holiday)cellH+=Math.round(34*scale);
@@ -692,8 +711,8 @@ function printCalendar(scope){
 function openDay(key){
   var holidayBanner=$('holidayBanner');
   if(holidayBanner){
-    if(HOLIDAYS[key]){holidayBanner.style.display='block';
-      holidayBanner.textContent='放假・'+HOLIDAYS[key];}
+    if(holidayOf(key)){holidayBanner.style.display='block';
+      holidayBanner.textContent='放假・'+holidayOf(key);}
     else holidayBanner.style.display='none';
   }
   state.selectedDate=key;state.editingId='';
@@ -701,6 +720,10 @@ function openDay(key){
   var p=key.split('-'),d=new Date(+p[0],+p[1]-1,+p[2]);
   $('dayTitle').textContent=p[0]+' 年 '+(+p[1])+' 月 '+(+p[2])+' 日（'+
     WEEKDAYS[(d.getDay()+6)%7]+'）';
+  var isAdmin=state.me&&state.me.id==='admin';
+  $('holidayAdminBox').style.display=isAdmin?'block':'none';
+  if(isAdmin){$('holidayName').value=holidayOf(key);$('holidayError').textContent='';
+    $('deleteHolidayBtn').style.display=holidayOf(key)?'':'none';}
   renderDayEvents();
   $('dayOverlay').classList.add('open');
 }
@@ -922,6 +945,35 @@ function deleteWeeklyNote(id){
     }).catch(function(err){toast('刪除失敗：'+err.message);});
   });
 }
+function refreshHolidayUI(){
+  renderCalendar();
+  var key=state.selectedDate;
+  var banner=$('holidayBanner');
+  if(holidayOf(key)){banner.style.display='block';banner.textContent='放假・'+holidayOf(key);}
+  else banner.style.display='none';
+  $('holidayName').value=holidayOf(key);
+  $('deleteHolidayBtn').style.display=holidayOf(key)?'':'none';
+}
+function saveHoliday(){
+  var name=$('holidayName').value.trim();
+  if(!name){$('holidayError').textContent='請輸入放假日名稱。';return;}
+  apiPost({action:'adminSaveHoliday',token:state.token,date:state.selectedDate,name:name})
+  .then(function(res){
+    if(!res.ok){$('holidayError').textContent=res.error||'儲存失敗。';handleAuthError(res);return;}
+    state.holidayOverrides=res.holidayOverrides||[];refreshHolidayUI();
+    toast('已設為放假日：'+name);
+  }).catch(function(err){$('holidayError').textContent='儲存失敗：'+err.message;});
+}
+function deleteHoliday(){
+  showConfirm('刪除放假日','確定要刪除這一天的放假日標示嗎？','',function(){
+    apiPost({action:'adminDeleteHoliday',token:state.token,date:state.selectedDate})
+    .then(function(res){
+      if(!res.ok){$('holidayError').textContent=res.error||'刪除失敗。';handleAuthError(res);return;}
+      state.holidayOverrides=res.holidayOverrides||[];refreshHolidayUI();
+      toast('已刪除放假日標示');
+    }).catch(function(err){$('holidayError').textContent='刪除失敗：'+err.message;});
+  });
+}
 function openResetPasswordModal(){
   var sel=$('resetUser');
   sel.innerHTML=state.users.filter(function(u){return u.id!=='admin';}).map(function(u){
@@ -977,6 +1029,8 @@ $('resetPasswordBtn').addEventListener('click',openResetPasswordModal);
 $('doResetPasswordBtn').addEventListener('click',doResetPassword);
 $('saveWeeklyNoteBtn').addEventListener('click',saveWeeklyNote);
 $('cancelWeeklyEditBtn').addEventListener('click',cancelEditWeeklyNote);
+$('saveHolidayBtn').addEventListener('click',saveHoliday);
+$('deleteHolidayBtn').addEventListener('click',deleteHoliday);
 $('keepPasswordBtn').addEventListener('click',function(){$('passwordOverlay').classList.remove('open');});
 $('doChangePasswordBtn').addEventListener('click',doChangePassword);
 $('confirmCancelBtn').addEventListener('click',function(){
