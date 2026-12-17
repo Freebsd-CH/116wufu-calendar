@@ -300,7 +300,7 @@ var HOLIDAYS = {
   '2028-05-01':'勞動節','2028-05-29':'端午節'
 };
 var WEEKDAYS = ['週一','週二','週三','週四','週五','週六','週日'];
-var state = {users:FALLBACK_USERS.slice(),events:[],weeklyNotes:[],holidayOverrides:[],semester:1,monthIndex:0,
+var state = {users:FALLBACK_USERS.slice(),events:[],weeklyNotes:[],holidayOverrides:[],views:null,semester:1,monthIndex:0,
   me:null,token:storageGet('wufuCalendarToken'),selectedDate:'',editingId:''};
 
 function $(id){return document.getElementById(id);}
@@ -325,13 +325,13 @@ function toast(msg){var t=$('toast');t.textContent=msg;t.classList.add('show');
   setTimeout(function(){t.classList.remove('show');},2600);}
 
 /* 與 Google 試算表（Apps Script）溝通 */
-function apiGet(){return fetch(API_URL+'?action=bootstrap').then(function(r){return r.json();});}
+function apiGet(countView){return fetch(API_URL+'?action=bootstrap'+(countView?'&view=1':'')).then(function(r){return r.json();});}
 function apiPost(payload){
   /* 用 text/plain 送出，避免瀏覽器對 Apps Script 發出 CORS 預檢請求 */
   return fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
     body:JSON.stringify(payload)}).then(function(r){return r.json();});
 }
-function loadData(){
+function loadData(countView){
   if(!apiConfigured()){
     $('notice').style.display='block';
     $('notice').innerHTML='<strong>尚未連結 Google 試算表。</strong><br>'+
@@ -341,13 +341,13 @@ function loadData(){
   }
   $('notice').style.display='none';
   $('status').textContent='正在從 Google 試算表載入行事…';
-  apiGet().then(function(res){
+  apiGet(countView).then(function(res){
     if(!res.ok)throw new Error(res.error||'載入失敗');
     if(res.users&&res.users.length)state.users=res.users.map(freshColor);
     state.events=Array.isArray(res.events)?res.events:[];
     state.weeklyNotes=Array.isArray(res.weeklyNotes)?res.weeklyNotes:[];
-    state.holidayOverrides=Array.isArray(res.holidayOverrides)?res.holidayOverrides:[];state.loaded=true;
-    $('status').textContent='共 '+state.events.length+' 筆行事，點選日期可看明細。';
+    state.holidayOverrides=Array.isArray(res.holidayOverrides)?res.holidayOverrides:[];
+    if(typeof res.views==='number')state.views=res.views;state.loaded=true;
     renderAll();
   }).catch(function(err){
     $('status').textContent='載入失敗：'+err.message+'（請確認 API_URL 與部署權限）';
@@ -397,7 +397,7 @@ function eventsOn(key){
   });
 }
 function renderCalendar(){
-  if(state.loaded)$('status').textContent='共 '+state.events.length+' 筆行事，點選日期可看明細。';
+  if(state.loaded)$('status').textContent='共 '+state.events.length+' 筆行事，點選日期可看明細。'+(state.views!==null?'　👀 累計瀏覽 '+state.views+' 人次':'');
   var months=SEMESTERS[state.semester],ym=months[state.monthIndex];
   var year=ym[0],month=ym[1];
   $('monthLabel').textContent=year+' 年 '+month+' 月';
@@ -1057,7 +1057,7 @@ Array.prototype.forEach.call(document.querySelectorAll('.overlay'),function(ov){
     if(ym[0]===now.getFullYear()&&ym[1]===now.getMonth()+1){
       state.semester=sem;state.monthIndex=i;}});});
 })();
-renderAll();loadData();restoreSession();
+renderAll();loadData(true);restoreSession();
 </script>
 </body>
 </html>
