@@ -118,6 +118,7 @@
   <h1>五福國小116學年度校務行事曆<span class="sub">導師與科任教師可直接瀏覽，不需登入</span></h1>
   <div id="userBar"><span class="dot" id="userDot"></span><span id="userName"></span>
     <button class="btn small" id="changePasswordBtn">修改密碼</button>
+    <button class="btn small" id="accountStatusBtn" style="display:none">帳號狀態</button>
     <button class="btn small" id="resetPasswordBtn" style="display:none">重設使用者密碼</button>
     <button class="btn small danger" id="deleteAllOthersBtn" style="display:none">刪除所有使用者行事</button>
     <button class="btn small" id="logoutBtn">登出</button></div>
@@ -210,6 +211,15 @@
       <button class="btn" data-close="resetPasswordOverlay">取消</button>
       <button class="btn primary" id="doResetPasswordBtn">恢復預設密碼</button>
     </div>
+  </div>
+</div>
+
+<div class="overlay" id="accountStatusOverlay">
+  <div class="modal" style="max-width:860px;width:96vw">
+    <div class="closeRow"><h2>帳號狀態總覽</h2><button class="xBtn" data-close="accountStatusOverlay">✕</button></div>
+    <p class="hint">密碼狀態於使用者下次登入時自動判定；「待確認」表示尚未在新版登入過。系統無法取得連線 IP，紀錄僅含時間與裝置瀏覽器資訊。</p>
+    <div id="accountStatusBody" style="overflow:auto;max-height:65vh">載入中…</div>
+    <div class="modalActions"><button class="btn primary" data-close="accountStatusOverlay">關閉</button></div>
   </div>
 </div>
 
@@ -386,6 +396,7 @@ function renderUserBar(){
     $('userName').textContent=state.me.office+'・'+state.me.title;
     $('deleteAllOthersBtn').style.display=state.me.id==='admin'?'':'none';
     $('resetPasswordBtn').style.display=state.me.id==='admin'?'':'none';
+    $('accountStatusBtn').style.display=state.me.id==='admin'?'':'none';
   }else{$('loginBtn').style.display='';$('userBar').style.display='none';}
 }
 function eventsOn(key){
@@ -835,7 +846,7 @@ function doLogin(){
   if(!password){$('loginError').textContent='請輸入密碼。';return;}
   if(!apiConfigured()){$('loginError').textContent='尚未連結 Google 試算表，請先完成部署設定。';return;}
   var btn=$('doLoginBtn');btn.disabled=true;$('loginError').textContent='';
-  apiPost({action:'login',userId:userId,password:password}).then(function(res){
+  apiPost({action:'login',userId:userId,password:password,device:navigator.userAgent}).then(function(res){
     btn.disabled=false;
     if(!res.ok){$('loginError').textContent=res.error||'登入失敗。';return;}
     state.me=freshColor(res.user);state.token=res.token;
@@ -863,7 +874,7 @@ function doChangePassword(){
   if(next!==confirmPw){$('passwordError').textContent='兩次輸入的新密碼不一致。';return;}
   if(next===current){$('passwordError').textContent='新密碼不可與目前密碼相同。';return;}
   var btn=$('doChangePasswordBtn');btn.disabled=true;$('passwordError').textContent='';
-  apiPost({action:'changePassword',token:state.token,currentPassword:current,newPassword:next}).then(function(res){
+  apiPost({action:'changePassword',token:state.token,currentPassword:current,newPassword:next,device:navigator.userAgent}).then(function(res){
     btn.disabled=false;
     if(!res.ok){$('passwordError').textContent=res.error||'更改密碼失敗。';handleAuthError(res);return;}
     $('passwordOverlay').classList.remove('open');
@@ -987,13 +998,45 @@ function doResetPassword(){
   var target=userById(targetId);
   showConfirm('重設密碼','確定要把「'+target.office+'・'+target.title+'」的密碼恢復為預設密碼嗎？','',function(){
     var btn=$('doResetPasswordBtn');btn.disabled=true;$('resetPasswordError').textContent='';
-    apiPost({action:'adminResetPassword',token:state.token,targetUserId:targetId}).then(function(res){
+    apiPost({action:'adminResetPassword',token:state.token,targetUserId:targetId,device:navigator.userAgent}).then(function(res){
       btn.disabled=false;
       if(!res.ok){$('resetPasswordError').textContent=res.error||'重設失敗。';handleAuthError(res);return;}
       $('resetPasswordOverlay').classList.remove('open');
       toast('已把「'+res.office+'・'+res.title+'」的密碼恢復為預設密碼');
     }).catch(function(err){btn.disabled=false;$('resetPasswordError').textContent='重設失敗：'+err.message;});
   });
+}
+function fmtTime(iso){
+  if(!iso)return '—';
+  var d=new Date(iso);if(isNaN(d))return esc(iso);
+  function z(n){return (n<10?'0':'')+n;}
+  return d.getFullYear()+'/'+z(d.getMonth()+1)+'/'+z(d.getDate())+' '+z(d.getHours())+':'+z(d.getMinutes());
+}
+function openAccountStatus(){
+  $('accountStatusBody').innerHTML='載入中…';
+  $('accountStatusOverlay').classList.add('open');
+  apiPost({action:'adminAccountStatus',token:state.token}).then(function(res){
+    if(!res.ok){$('accountStatusBody').innerHTML='<div class="error">'+esc(res.error||'讀取失敗。')+'</div>';handleAuthError(res);return;}
+    var th='style="text-align:left;padding:6px 8px;border-bottom:2px solid #ccc;white-space:nowrap"';
+    var td='style="padding:6px 8px;border-bottom:1px solid #e5e5e5;white-space:nowrap"';
+    var html='<table style="border-collapse:collapse;width:100%;font-size:14px"><tr><th '+th+'>使用者</th><th '+th+'>密碼狀態</th><th '+th+'>最近登入</th><th '+th+'>登入中裝置</th><th '+th+'>失敗次數</th><th '+th+'>鎖定</th></tr>';
+    res.accounts.forEach(function(a){
+      var pw=a.passwordState==='changed'?'<span style="color:#2E7D32;font-weight:700">已更改</span>'
+        :a.passwordState==='default'?'<span style="color:#C62828;font-weight:700">使用預設密碼</span>'
+        :'<span style="color:#888">待確認</span>';
+      html+='<tr><td '+td+'>'+esc(a.office)+'・'+esc(a.title)+'</td><td '+td+'>'+pw+'</td><td '+td+'>'+fmtTime(a.lastLogin)+'</td><td '+td+'>'+a.activeSessions+'</td><td '+td+'>'+a.failCount+'</td><td '+td+'>'+(a.lockMinutes>0?'<span style="color:#C62828;font-weight:700">鎖定中（約 '+a.lockMinutes+' 分鐘）</span>':'—')+'</td></tr>';
+    });
+    html+='</table><h3 style="margin:16px 0 6px">最近 30 筆帳號紀錄</h3>';
+    if(!res.logs.length)html+='<p class="hint">尚無紀錄（新版部署後開始記錄）。</p>';
+    else{
+      html+='<table style="border-collapse:collapse;width:100%;font-size:13px"><tr><th '+th+'>時間</th><th '+th+'>使用者</th><th '+th+'>事件</th><th '+th+'>裝置</th></tr>';
+      res.logs.forEach(function(l){
+        html+='<tr><td '+td+'>'+fmtTime(l.time)+'</td><td '+td+'>'+esc(l.office)+'・'+esc(l.title)+'</td><td '+td+'>'+esc(l.action)+'</td><td style="padding:6px 8px;border-bottom:1px solid #e5e5e5;word-break:break-all">'+esc(l.device)+'</td></tr>';
+      });
+      html+='</table>';
+    }
+    $('accountStatusBody').innerHTML=html;
+  }).catch(function(err){$('accountStatusBody').innerHTML='<div class="error">讀取失敗：'+esc(err.message)+'</div>';});
 }
 function doLogout(){
   if(apiConfigured()&&state.token)apiPost({action:'logout',token:state.token}).catch(function(){});
@@ -1016,7 +1059,7 @@ $('prevMonth').addEventListener('click',function(){
   if(state.monthIndex>0){state.monthIndex--;renderCalendar();}});
 $('nextMonth').addEventListener('click',function(){
   if(state.monthIndex<SEMESTERS[state.semester].length-1){state.monthIndex++;renderCalendar();}});
-$('refreshBtn').addEventListener('click',loadData);
+$('refreshBtn').addEventListener('click',function(){loadData();});
 $('printMonthBtn').addEventListener('click',function(){printCalendar('month');});
 $('printSemesterBtn').addEventListener('click',function(){printCalendar('semester');});
 $('loginBtn').addEventListener('click',function(){
@@ -1026,6 +1069,7 @@ $('logoutBtn').addEventListener('click',doLogout);
 $('deleteAllOthersBtn').addEventListener('click',deleteAllOthersEvents);
 $('changePasswordBtn').addEventListener('click',function(){openPasswordModal(false);});
 $('resetPasswordBtn').addEventListener('click',openResetPasswordModal);
+$('accountStatusBtn').addEventListener('click',openAccountStatus);
 $('doResetPasswordBtn').addEventListener('click',doResetPassword);
 $('saveWeeklyNoteBtn').addEventListener('click',saveWeeklyNote);
 $('cancelWeeklyEditBtn').addEventListener('click',cancelEditWeeklyNote);
